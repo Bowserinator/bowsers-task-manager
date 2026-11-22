@@ -1,0 +1,177 @@
+import { Theme } from "../theme.slint";
+import { GraphSeries, PerfGraph, TickMark } from "../structs.slint";
+import { BodyText, CaptionText } from "text.slint";
+
+// Plots report their laid-out size here so paths can be generated in the plot's own pixels.
+export global PlotMetrics {
+    callback resized(string, length, length);
+}
+
+// Line and fill paths are generated in the pixel size of the element, so the viewbox matches it.
+export component SeriesPaths inherits Rectangle {
+    in property <[GraphSeries]> series;
+    for s in root.series : Rectangle {
+        width: root.width;
+        height: root.height;
+        if s.fill != "" : Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-width: self.width / 1px;
+            viewbox-height: self.height / 1px;
+            commands: s.fill;
+            fill: Theme.tint(s.tint).with-alpha(s.fill-opacity);
+        }
+        if s.line != "" : Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-width: self.width / 1px;
+            viewbox-height: self.height / 1px;
+            commands: s.line;
+            stroke: Theme.tint(s.tint).with-alpha(s.line-opacity);
+            stroke-width: 1px;
+        }
+    }
+}
+
+// Horizontal lines dividing the height into `rows` bands, and vertical lines at the given positions (0..1).
+component GridLines inherits Rectangle {
+    in property <[TickMark]> ticks;
+    in property <int> rows: 4;
+    for i in root.rows - 1 : Rectangle {
+        y: parent.height * (i + 1) / root.rows;
+        height: 1px;
+        background: Theme.graph-grid;
+    }
+    for t in root.ticks : Rectangle {
+        x: parent.width * t.x;
+        width: 1px;
+        background: Theme.graph-grid;
+    }
+}
+
+// The plot shared by every graph: a 1px frame around grid lines and series paths that fill the area inside
+// the frame exactly.
+export component GraphPlot inherits Rectangle {
+    in property <[GraphSeries]> series;
+    in property <[TickMark]> ticks;
+    in property <color> frame: Theme.border;
+    in property <int> rows: 4;
+    // Name under which the inner plot size is reported to Rust.
+    in property <string> key;
+    background: root.frame;
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        background: Theme.field-bg;
+        clip: true;
+        init => { PlotMetrics.resized(root.key, self.width, self.height); }
+        changed width => { PlotMetrics.resized(root.key, self.width, self.height); }
+        changed height => { PlotMetrics.resized(root.key, self.width, self.height); }
+        GridLines {
+            width: parent.width;
+            height: parent.height;
+            ticks: root.ticks;
+            rows: root.rows;
+        }
+        SeriesPaths {
+            width: parent.width;
+            height: parent.height;
+            series: root.series;
+        }
+    }
+}
+
+// A full graph: title, max label, grid, series, hover tooltip and a right-click hook.
+export component GraphBlock inherits Rectangle {
+    in property <PerfGraph> graph;
+    in property <[TickMark]> ticks;
+    in property <string> tip;
+    in property <color> frame: Theme.cpu;
+    in property <length> plot-min-height: 90px;
+    // Horizontal position in 0..1 (0 = oldest); -1 when the pointer leaves.
+    callback hovered(float);
+    callback context-requested(length, length);
+
+    VerticalLayout {
+        spacing: 2px;
+        HorizontalLayout {
+            height: 16px;
+            CaptionText {
+                text: root.graph.title;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            CaptionText {
+                text: root.graph.max-label;
+                horizontal-alignment: right;
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: root.plot-min-height;
+            GraphPlot {
+                width: parent.width;
+                height: parent.height;
+                series: root.graph.series;
+                ticks: root.ticks;
+                frame: root.frame;
+                key: "graph" + root.graph.id;
+            }
+            // Hover line, tooltip and pointer handling cover the area inside the frame.
+            Rectangle {
+                x: 1px;
+                y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                clip: true;
+                if touch.has-hover : Rectangle {
+                    x: touch.mouse-x;
+                    width: 1px;
+                    background: Theme.text-secondary;
+                }
+                touch := TouchArea {
+                    moved => {
+                        root.hovered(self.mouse-x / max(1px, self.width));
+                    }
+                    changed has-hover => {
+                        if (!self.has-hover) {
+                            root.hovered(-1.0);
+                        }
+                    }
+                    pointer-event(e) => {
+                        if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                            root.context-requested(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                        }
+                    }
+                }
+                if touch.has-hover && root.tip != "" : Rectangle {
+                    x: max(0px, min(touch.mouse-x + 12px, parent.width - self.width - 2px));
+                    y: 4px;
+                    width: tip-text.preferred-width + 14px;
+                    height: 22px;
+                    background: Theme.menu-bg;
+                    border-width: 1px;
+                    border-color: Theme.menu-border;
+                    tip-text := CaptionText {
+                        x: 7px;
+                        text: root.tip;
+                        color: Theme.text;
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            height: 14px;
+            CaptionText {
+                text: root.graph.span;
+                horizontal-stretch: 1;
+            }
+            CaptionText {
+                text: root.graph.min-label;
+                horizontal-alignment: right;
+            }
+        }
+    }
+}

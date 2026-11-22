@@ -1,0 +1,138 @@
+// Single source of truth for look: colors (light/dark), metrics and typography.
+import { Palette } from "std-widgets.slint";
+
+// Embedded fonts. The Normal and mono families come from nameID 1 of their files; the Semibold face
+// is registered under its typographic family (nameID 16), so it is selected by weight.
+import "../assets/fonts/weblysleekuil.ttf";
+import "../assets/fonts/weblysleekuisl.ttf";
+import "../assets/fonts/weblysleekuisb.ttf";
+import "../assets/fonts/weblysleekuin.ttf";
+
+export global Theme {
+    // 0 = follow system, 1 = light, 2 = dark. Set from Rust (Options > Theme).
+    in-out property <int> mode: 0;
+    out property <bool> dark: root.mode == 2 || (root.mode == 0 && Palette.color-scheme == ColorScheme.dark);
+
+    // ---- typography ----
+    out property <string> font-body: "WeblySleek UI Normal";
+    out property <string> font-header: "WeblySleek UI";
+    out property <int> font-header-weight: 600;
+    out property <int> font-semilight-weight: 300;
+    out property <string> font-mono: "DejaVu Sans Mono";
+    out property <length> text-size: 12px;
+    out property <length> header-size: 12px;
+    out property <length> caption-size: 11px;
+    out property <length> big-number-size: 28px;
+
+    // ---- metrics ----
+    out property <length> default-width: 900px;
+    out property <length> default-height: 640px;
+    out property <length> min-width: 620px;
+    out property <length> min-height: 440px;
+    out property <length> menubar-height: 24px;
+    out property <length> tabbar-height: 28px;
+    out property <length> statusbar-height: 40px;
+    out property <length> menu-row-height: 24px;
+    out property <length> menu-sep-height: 9px;
+    out property <length> menu-width: 250px;
+    out property <length> button-height: 24px;
+    out property <length> label-lift: 1px;
+    out property <length> row-height: 26px;
+    out property <length> compact-row-height: 22px;
+    out property <length> header-height: 62px;
+    out property <length> sidebar-width: 220px;
+    out property <length> sidebar-min-width: 180px;
+    // Width kept for the device page beside the Performance sidebar.
+    out property <length> perf-page-min-width: 320px;
+    // The core grid fills this many rows before it adds columns.
+    out property <int> core-tile-pref-rows: 4;
+    out property <length> core-tile-height: 76px;
+    out property <length> sidebar-graph-height: 48px;
+    out property <length> sidebar-entry-height: 64px;
+    out property <length> sidebar-title-size: 14px;
+    out property <length> scrollbar-width: 10px;
+
+    // ---- colors (light | dark) ----
+    out property <color> window-bg: dark ? #202020 : #ffffff;
+    out property <color> tab-bg: dark ? #2d2d2d : #f0f0f0;
+    out property <color> panel-bg: dark ? #2b2b2b : #ffffff;
+    out property <color> border: dark ? #484848 : #d9d9d9;
+    out property <color> text: dark ? #f0f0f0 : #000000;
+    out property <color> text-secondary: dark ? #a8a8a8 : #606060;
+    out property <color> text-disabled: dark ? #6a6a6a : #a0a0a0;
+    out property <color> selection: dark ? #264f78 : #cce8ff;
+    out property <color> journal-info: dark ? #253747 : #e6f3ff;
+    out property <color> journal-warning: dark ? #40371f : #fff4cf;
+    out property <color> journal-error: dark ? #462a2a : #ffe7e7;
+    out property <color> hover: dark ? #3a3a3a : #e5f3ff;
+    out property <color> pressed: dark ? #4a4a4a : #cce4f7;
+    out property <color> header-bg: dark ? #2b2b2b : #ffffff;
+    out property <color> menu-bg: dark ? #2b2b2b : #f2f2f2;
+    out property <color> menu-hover: dark ? #1f5f9e : #91c9f7;
+    out property <color> menu-bar-hover: dark ? #174a7a : #cce8ff;
+    out property <color> menu-border: dark ? #555555 : #cccccc;
+    out property <color> accent: #0078d7;
+    // The accent as text on the window background; lighter in dark mode so it stays readable.
+    out property <color> accent-text: dark ? #4cc2ff : #0078d7;
+    out property <color> button-face: dark ? #333333 : #e1e1e1;
+    out property <color> button-border: dark ? #5a5a5a : #adadad;
+    out property <color> field-bg: dark ? #1b1b1b : #ffffff;
+    out property <color> scrim: #00000055;
+    out property <color> error: #e81123;
+    out property <color> warn: #f7630c;
+    out property <color> notice-error-bg: dark ? #5a1c24 : #fde4e6;
+    out property <color> notice-error-border: dark ? #a8323f : #e8909a;
+    out property <color> notice-error-text: dark ? #ffd5d9 : #7d0f1b;
+
+    // heat map 0..4 (white to saturated yellow/orange, Windows-like)
+    out property <color> heat-0: dark ? #202020 : #ffffff;
+    out property <color> heat-1: dark ? #3a3320 : #fff4c4;
+    out property <color> heat-2: dark ? #4d4020 : #ffe699;
+    out property <color> heat-3: dark ? #66521c : #ffd366;
+    out property <color> heat-4: dark ? #85601a : #ffb84d;
+
+    // per-category accents
+    out property <color> cpu: dark ? #4cb4ea : #117dbb;
+    out property <color> memory: dark ? #c680e0 : #8b12ae;
+    out property <color> gpu: dark ? #4fc6e0 : #1a89a8;
+    out property <color> npu: dark ? #a982e0 : #5c2d91;
+    out property <color> disk: dark ? #7fd83f : #4da50d;
+    out property <color> network: dark ? #ea8c4c : #a74f01;
+    out property <color> energy: dark ? #f6c24c : #e3a21a;
+    out property <color> thermal: dark ? #f27552 : #c43e1c;
+
+    // graphs
+    out property <color> graph-grid: dark ? #3a3a3a : #d9eaf7;
+    out property <color> core-p: dark ? #4cb4ea : #117dbb;
+    out property <color> core-e: dark ? #7fd83f : #4da50d;
+
+    // service status colors
+    out property <color> status-running: dark ? #6ccb5f : #107c10;
+    out property <color> status-stopped: dark ? #a8a8a8 : #606060;
+    out property <color> status-failed: dark ? #ff6b78 : #e81123;
+    out property <color> status-activating: dark ? #ffa557 : #f7630c;
+
+    public pure function heat(b: int) -> color {
+        return b <= 0 ? root.heat-0 : b == 1 ? root.heat-1 : b == 2 ? root.heat-2 : b == 3 ? root.heat-3 : root.heat-4;
+    }
+
+    // Tint index used by data models (0..7 categories, 8/9 core classes, 10.. extra lines).
+    public pure function tint(i: int) -> color {
+        return i == 0 ? root.cpu
+            : i == 1 ? root.memory
+            : i == 2 ? root.gpu
+            : i == 3 ? root.npu
+            : i == 4 ? root.disk
+            : i == 5 ? root.network
+            : i == 6 ? root.energy
+            : i == 7 ? root.thermal
+            : i == 8 ? root.core-p
+            : i == 9 ? root.core-e
+            : i == 10 ? (dark ? #a6a6a6 : #6b6b6b)
+            : i == 11 ? (dark ? #4fd3c3 : #1f9d8f)
+            : i == 12 ? (dark ? #e472d6 : #c239b3)
+            : i == 13 ? (dark ? #f2696d : #d13438)
+            : i == 14 ? (dark ? #4ea6ea : #0063b1)
+            : (dark ? #b6b4f2 : #8e8cd8);
+    }
+}

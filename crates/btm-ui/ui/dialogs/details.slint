@@ -1,0 +1,240 @@
+import { Theme } from "../theme.slint";
+import { DialogFrame } from "frame.slint";
+import { BodyText, CaptionText } from "../widgets/text.slint";
+import { Button, TextField, ScrollbarH, ScrollbarV } from "../widgets/controls.slint";
+import { CellBorders, ColumnSlot, TableRow, TitleCell, WrapCell } from "../widgets/table.slint";
+
+// Process details. Left: section list. Right: key/value fields, a table, or a placeholder.
+export component DetailsDialog inherits DialogFrame {
+    in property <[string]> sections;
+    in-out property <int> section: 0;
+    // 0 fields, 1 table, 2 placeholder (needs administrator rights / unavailable)
+    in property <int> body-kind: 0;
+    in property <[string]> columns;
+    in property <[[string]]> rows;
+    // Rows drawn dimmed and in italics.
+    in property <[bool]> muted-rows;
+    // Fields are shown as a two-column table; other sections bring their own column titles.
+    property <[string]> shown-columns: root.body-kind == 0 ? ["Property", "Value"] : root.columns;
+    // Width of every column in pixels. The last column grows to fill the table.
+    in property <[float]> col-widths;
+    in property <string> placeholder;
+    in property <bool> can-authenticate: false;
+    in property <bool> searchable: false;
+    in-out property <string> search-text;
+    callback section-selected(int);
+    callback search-edited(string);
+    callback copy-all();
+    callback copy-row(int);
+    callback authenticate();
+    // Total width of the columns; the table scrolls sideways when the dialog is narrower.
+    in property <length> columns-width;
+    callback column-resized(int, float);
+    callback debug-dump();
+
+    in-out property <int> selected-row: -1;
+
+    dialog-width: 760px;
+    dialog-height: 520px;
+    enter-accepts: false;
+    accept => { }
+    key-typed(t) => {
+        if (t == "e" || t == "E") {
+            root.debug-dump();
+        }
+    }
+
+    HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: 12px;
+        // section list
+        if root.sections.length > 0 : VerticalLayout {
+            width: 130px;
+            spacing: 1px;
+            for s[i] in root.sections : Rectangle {
+                height: 26px;
+                background: i == root.section ? Theme.selection : t.has-hover ? Theme.hover : transparent;
+                BodyText {
+                    x: 8px;
+                    text: s;
+                }
+                t := TouchArea {
+                    clicked => {
+                        root.selected-row = -1;
+                        root.section = i;
+                        root.section-selected(i);
+                    }
+                }
+            }
+            Rectangle { vertical-stretch: 1; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 6px;
+            if root.searchable : TextField {
+                placeholder: "Search";
+                text <=> root.search-text;
+                edited(t) => { root.search-edited(t); }
+            }
+            if root.body-kind == 2 : VerticalLayout {
+                vertical-stretch: 1;
+                alignment: center;
+                spacing: 10px;
+                BodyText {
+                    text: root.placeholder;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                    vertical-alignment: top;
+                }
+                if root.can-authenticate : HorizontalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Authenticate";
+                        clicked => { root.authenticate(); }
+                    }
+                }
+            }
+            if root.body-kind != 2 : Rectangle {
+                vertical-stretch: 1;
+                background: Theme.window-bg;
+                border-width: 1px;
+                border-color: Theme.border;
+                clip: true;
+                HorizontalLayout {
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        Rectangle {
+                            vertical-stretch: 1;
+                            clip: true;
+                            hscroll := Flickable {
+                                interactive: false;
+                                width: parent.width;
+                                height: parent.height;
+                                content-width: max(self.width, root.columns-width);
+                                // The table: a header that stays put above the scrolling rows.
+                                VerticalLayout {
+                                    width: hscroll.content-width;
+                                    height: hscroll.height;
+                                        Rectangle {
+                                            height: 28px;
+                                            background: Theme.header-bg;
+                                            HorizontalLayout {
+                                                for c[ci] in root.shown-columns : TitleCell {
+                                                    title: c;
+                                                    title-color: Theme.dark ? #ffffff : #000000;
+                                                    bold: true;
+                                                    last: ci == root.shown-columns.length - 1;
+                                                    col-width: root.col-widths[ci];
+                                                    resized(w) => { root.column-resized(ci, w); }
+                                                }
+                                            }
+                                        }
+                                        Rectangle {
+                                            vertical-stretch: 1;
+                                            // Column lines run the full height so a short table still looks like a grid.
+                                            if root.rows.length > 0 : HorizontalLayout {
+                                                for c[ci] in root.shown-columns : ColumnSlot {
+                                                    col-width: root.col-widths[ci];
+                                                    stretch: ci == root.shown-columns.length - 1;
+                                                    CellBorders { right: ci != root.shown-columns.length - 1; }
+                                                }
+                                            }
+                                            // Rows differ in height, so they are laid out directly rather than in a ListView,
+                                            // which needs every row to be the same height.
+                                            list := Flickable {
+                                                width: parent.width;
+                                                height: parent.height;
+                                                content-height: rows-layout.preferred-height;
+                                                rows-layout := VerticalLayout {
+                                                    width: list.width;
+                                                    alignment: start;
+                                                    for row[ri] in root.rows : TableRow {
+                                                        selected: ri == root.selected-row;
+                                                        height: cells.preferred-height;
+                                                        clicked => { root.selected-row = ri; }
+                                                        cells := HorizontalLayout {
+                                                            for cell[ci] in row : WrapCell {
+                                                                text: cell;
+                                                                last: ci == row.length - 1;
+                                                                vertical-padding: 2px;
+                                                                col-width: root.col-widths[ci];
+                                                                text-color: root.muted-rows[ri] ? Theme.text-disabled : root.body-kind == 0 && ci == 0 ? Theme.text-secondary : Theme.text;
+                                                                italic: root.muted-rows[ri];
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            if root.rows.length == 0 : CaptionText {
+                                                width: parent.width;
+                                                height: parent.height;
+                                                text: "No entries";
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                }
+                            }
+                        }
+                        hbar := ScrollbarH {
+                            height: self.visible ? Theme.scrollbar-width : 0px;
+                            viewport-size: hscroll.content-width;
+                            visible-size: hscroll.width;
+                            offset: -hscroll.content-x;
+                            scrolled(o) => { hscroll.content-x = -o; }
+                        }
+                    }
+                    // The scrollbar lives beside the table, not inside it.
+                    VerticalLayout {
+                        width: Theme.scrollbar-width;
+                        Rectangle {
+                            height: 28px;
+                            background: Theme.header-bg;
+                            Rectangle {
+                                y: parent.height - 1px;
+                                height: 1px;
+                                background: Theme.border;
+                            }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                            border-width: 0px;
+                            Rectangle {
+                                width: 1px;
+                                background: Theme.border;
+                            }
+                            bar := ScrollbarV {
+                                x: 0px;
+                                width: parent.width;
+                                height: parent.height;
+                                viewport-size: list.content-height;
+                                visible-size: list.height;
+                                offset: -list.content-y;
+                                scrolled(o) => { list.content-y = -o; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 8px;
+        Button {
+            text: "Copy row";
+            enabled: root.selected-row >= 0 && root.body-kind != 2;
+            clicked => { root.copy-row(root.selected-row); }
+        }
+        Button {
+            text: "Copy all";
+            enabled: root.body-kind != 2;
+            clicked => { root.copy-all(); }
+        }
+        Button {
+            text: "Close";
+            primary: true;
+            clicked => { root.cancel(); }
+        }
+    }
+}

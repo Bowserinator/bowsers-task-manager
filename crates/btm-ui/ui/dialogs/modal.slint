@@ -1,0 +1,71 @@
+import { Theme } from "../theme.slint";
+import { HeaderText, BodyText } from "../widgets/text.slint";
+import { Button } from "../widgets/controls.slint";
+
+// Overlay message / confirmation dialog: dims the window, traps focus, Esc = cancel, Enter = OK.
+export component ModalDialog inherits Rectangle {
+    in property <string> title;
+    in property <string> body;
+    in property <string> ok-text: "OK";
+    in property <string> cancel-text: "Cancel";
+    in property <bool> has-cancel: false;
+    callback result(bool);
+
+    background: Theme.scrim;
+
+    // Swallow all pointer input behind the dialog.
+    TouchArea { }
+
+    fs := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.result(false);
+                return accept;
+            }
+            if (e.text == Key.Return) {
+                root.result(true);
+                return accept;
+            }
+            // trap: nothing else may reach the window shortcuts
+            return accept;
+        }
+    }
+
+    Rectangle {
+        width: min(420px, parent.width - 40px);
+        height: content.preferred-height + 24px;
+        background: Theme.window-bg;
+        border-width: 1px;
+        border-color: Theme.accent;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #00000060;
+
+        content := VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+            HeaderText {
+                text: root.title;
+                font-size: 14px;
+            }
+            BodyText {
+                text: root.body;
+                wrap: word-wrap;
+                vertical-alignment: top;
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Button {
+                    text: root.ok-text;
+                    primary: true;
+                    clicked => { root.result(true); }
+                }
+                if root.has-cancel : Button {
+                    text: root.cancel-text;
+                    clicked => { root.result(false); }
+                }
+            }
+        }
+    }
+}

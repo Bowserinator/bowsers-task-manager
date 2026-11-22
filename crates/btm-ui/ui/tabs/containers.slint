@@ -1,0 +1,176 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ContainerLine } from "../structs.slint";
+import { BodyText } from "../widgets/text.slint";
+import { Icon } from "../widgets/icon.slint";
+import { NoticePanel } from "../widgets/notice.slint";
+import { ScrollbarH, ScrollbarV, TipBubble } from "../widgets/controls.slint";
+import { CellBorders, ColumnSlot, ResizeHandle, TableMetrics, TableRow, TextCell, TitleCell, SortHeader } from "../widgets/table.slint";
+
+export component ContainersPage inherits Rectangle {
+    in property <[ContainerLine]> rows;
+    in property <[float]> widths;
+    in property <int> sort-column: -1;
+    in property <int> sort-direction;
+    in property <int> reveal-row: -1;
+    in property <int> reveal-nonce: 0;
+    in property <string> message;
+    in property <bool> message-error;
+    callback row-selected(int, bool, bool);
+    callback row-double-clicked(int);
+    callback row-toggled(int);
+    callback row-context(int, length, length);
+    callback column-clicked(int);
+    callback column-resized(int, float);
+    callback viewport(int, int);
+    property <[string]> headings: ["Source", "Name", "ID", "CPU", "Memory", "Disk R/W", "Network RX/TX", "Command", "Status", "Ports"];
+    property <length> columns-width: (root.widths[0] + root.widths[1] + root.widths[2] + root.widths[3] + root.widths[4] + root.widths[5] + root.widths[6] + root.widths[7] + root.widths[8] + root.widths[9]) * 1px;
+    property <length> memory-x: (root.widths[0] + root.widths[1] + root.widths[2] + root.widths[3]) * 1px;
+    property <length> header-height: 28px;
+    background: Theme.window-bg;
+
+    VerticalLayout {
+        Rectangle {
+            vertical-stretch: 1;
+            Rectangle {
+                y: 0px;
+                height: root.header-height;
+                background: Theme.header-bg;
+                CellBorders { bottom: true; right: false; }
+            }
+            hscroll := Flickable {
+                interactive: false;
+                width: parent.width - (bar.visible ? bar.width : 0px);
+                height: parent.height;
+                content-width: max(self.width, root.columns-width);
+                VerticalLayout {
+                    width: hscroll.content-width;
+                    height: hscroll.height;
+                    HorizontalLayout {
+                        height: root.header-height;
+                        for title[i] in root.headings : ColumnSlot {
+                            col-width: root.widths[i];
+                            stretch: i == root.headings.length - 1;
+                            if i != 2 && i != 7 && i != 9 : SortHeader {
+                                title: title; col-width: root.widths[i];
+                                sort: root.sort-column == i ? root.sort-direction : 0;
+                                clicked => { root.column-clicked(i); }
+                                resized(w) => { root.column-resized(i, w); }
+                            }
+                            if i == 2 || i == 7 || i == 9 : TitleCell {
+                                title: title; col-width: root.widths[i];
+                                last: i == root.headings.length - 1;
+                                resized(w) => { root.column-resized(i, w); }
+                            }
+                            if i == root.headings.length - 1 : ResizeHandle {
+                                x: parent.width - 4px;
+                                width: 5px;
+                                value: root.widths[i];
+                                resized(w) => { root.column-resized(i, w); }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        list := ListView {
+                            width: parent.width;
+                            height: parent.height;
+                            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+                            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                            changed content-y => { root.viewport(max(0, floor(-self.content-y / Theme.compact-row-height)), ceil(self.visible-height / Theme.compact-row-height) + 1); }
+                            changed visible-height => { root.viewport(max(0, floor(-self.content-y / Theme.compact-row-height)), ceil(self.visible-height / Theme.compact-row-height) + 1); }
+                            for row[r] in root.rows : line := TableRow {
+                                height: Theme.compact-row-height;
+                                selected: row.selected;
+                                clicked => { root.row-selected(r, line.ctrl-held, line.shift-held); }
+                                double-clicked => { root.row-double-clicked(r); }
+                                context-requested(x, y) => { root.row-context(r, x, y); }
+                                HorizontalLayout {
+                                    for text[c] in row.cells : ColumnSlot {
+                                        col-width: root.widths[c];
+                                        stretch: c == root.headings.length - 1;
+                                        background: c >= 3 && c <= 6 && !line.selected && !line.hovered ? Theme.heat(row.bands[c - 3]) : transparent;
+                                        clip: true;
+                                        if c != 1 : TextCell {
+                                            text: text;
+                                            col-width: root.widths[c];
+                                            alignment: c >= 3 && c <= 6 ? right : left;
+                                            text-color: c != 8 || row.group ? Theme.text
+                                                : row.status-tint == 0 ? Theme.status-running
+                                                : row.status-tint == 1 ? Theme.status-stopped
+                                                : row.status-tint == 2 ? Theme.status-failed : Theme.status-activating;
+                                            right-border: c != root.headings.length - 1;
+                                        }
+                                        if c == 1 : HorizontalLayout {
+                                            padding-left: TableMetrics.cell-padding;
+                                            spacing: 4px;
+                                            Rectangle {
+                                                width: 14px;
+                                                if row.group : Icon {
+                                                    name: row.expanded ? "chevron-down" : "chevron-right";
+                                                    width: 10px;
+                                                    height: 10px;
+                                                }
+                                                if row.group : TouchArea {
+                                                    clicked => { root.row-toggled(r); }
+                                                }
+                                            }
+                                            if row.group : BodyText {
+                                                text: text; color: Theme.accent-text;
+                                                horizontal-stretch: 1; overflow: elide;
+                                            }
+                                            if !row.group : BodyText {
+                                                text: text; horizontal-stretch: 1; overflow: elide;
+                                            }
+                                        }
+                                        if c == 1 : CellBorders { }
+                                    }
+                                }
+                                TipBubble {
+                                    x: root.memory-x;
+                                    hovered: line.hovered && line.pointer-x >= self.x && line.pointer-x < self.x + root.widths[4] * 1px;
+                                    text: row.memory-tip;
+                                    bound-width: hscroll.content-width;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if root.message != "" : NoticePanel {
+                y: root.header-height;
+                width: parent.width;
+                height: parent.height - root.header-height;
+                text: root.message;
+                error: root.message-error;
+            }
+            bar := ScrollbarV {
+                x: parent.width - self.width;
+                y: root.header-height;
+                height: hscroll.height - root.header-height;
+                viewport-size: list.content-height; visible-size: list.visible-height;
+                offset: -list.content-y;
+                scrolled(o) => { list.content-y = -o; }
+            }
+            hbar := ScrollbarH {
+                y: parent.height - self.height;
+                width: hscroll.width;
+                viewport-size: hscroll.content-width; visible-size: hscroll.width;
+                offset: -hscroll.content-x;
+                scrolled(o) => { hscroll.content-x = -o; }
+            }
+        }
+    }
+    changed reveal-nonce => {
+        if (root.reveal-row >= 0) {
+            if (root.reveal-row * Theme.compact-row-height < -list.content-y) {
+                list.content-y = -root.reveal-row * Theme.compact-row-height;
+            } else if ((root.reveal-row + 1) * Theme.compact-row-height > -list.content-y + list.visible-height) {
+                list.content-y = -((root.reveal-row + 1) * Theme.compact-row-height - list.visible-height);
+            }
+        }
+    }
+    changed columns-width => {
+        hscroll.content-x = min(0px, max(hscroll.content-x, hscroll.width - hscroll.content-width));
+    }
+}

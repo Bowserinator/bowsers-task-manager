@@ -1,0 +1,58 @@
+import { Theme } from "../theme.slint";
+import { HeaderText, BodyText } from "../widgets/text.slint";
+
+component MenuHeader inherits Rectangle {
+    in property <string> label;
+    in property <bool> open: false;
+    callback pressed();
+    callback hovered();
+    background: root.open ? Theme.menu-hover : (touch.has-hover ? Theme.menu-bar-hover : transparent);
+    BodyText {
+        text: root.label;
+        horizontal-alignment: center;
+    }
+    touch := TouchArea {
+        clicked => { root.pressed(); }
+    }
+    changed has-hover-flag => {
+        if (root.has-hover-flag) {
+            root.hovered();
+        }
+    }
+    property <bool> has-hover-flag: touch.has-hover;
+}
+
+export component MenuBar inherits Rectangle {
+    in property <int> open-menu: -1;
+    callback open-request(int);
+
+    height: Theme.menubar-height;
+    background: Theme.window-bg;
+
+    // Header widths are fixed so popups can be positioned: File 44, Options 66, View 50.
+    HorizontalLayout {
+        padding-left: 4px;
+        alignment: start;
+        MenuHeader {
+            width: 44px;
+            label: "File";
+            open: root.open-menu == 0;
+            pressed => { root.open-request(0); }
+            hovered => { if (root.open-menu >= 0 && root.open-menu != 0) { root.open-request(0); } }
+        }
+        MenuHeader {
+            width: 66px;
+            label: "Options";
+            open: root.open-menu == 1;
+            pressed => { root.open-request(1); }
+            hovered => { if (root.open-menu >= 0 && root.open-menu != 1) { root.open-request(1); } }
+        }
+        MenuHeader {
+            width: 50px;
+            label: "View";
+            open: root.open-menu == 2;
+            pressed => { root.open-request(2); }
+            hovered => { if (root.open-menu >= 0 && root.open-menu != 2) { root.open-request(2); } }
+        }
+    }
+}

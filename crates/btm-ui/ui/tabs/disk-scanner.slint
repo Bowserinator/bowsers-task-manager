@@ -1,0 +1,183 @@
+import { Theme } from "../theme.slint";
+import { SunSlice, DiskMountRow } from "../structs.slint";
+import { Sunburst } from "../widgets/sunburst.slint";
+import { Button, ScrollbarV, TextField } from "../widgets/controls.slint";
+import { TableRow, TextCell } from "../widgets/table.slint";
+import { BodyText, HeaderText, CaptionText } from "../widgets/text.slint";
+import { NoticeBox } from "../widgets/notice.slint";
+import { ListView } from "std-widgets.slint";
+export component DiskScannerPage inherits Rectangle {
+    in property <bool> has-tree;
+    in property <bool> scanning;
+    in property <bool> can-open-folder;
+    in property <string> status;
+    in property <[SunSlice]> slices;
+    in property <[SunSlice]> lit;
+    in property <float> dim;
+    in property <length> hole;
+    in property <string> dimmer-path;
+    in property <string> center-path;
+    in property <string> center-path-short;
+    in property <string> center-path-minimal;
+    in property <string> center-size;
+    in property <string> center-percent;
+    in property <bool> over-folder;
+    in property <bool> mount-open;
+    in property <bool> mount-loading;
+    in property <[DiskMountRow]> mount-rows;
+    in property <int> mount-selected: -1;
+    in property <string> mount-error;
+    in property <bool> picking;
+    in property <bool> path-open;
+    in property <bool> path-checking;
+    in property <string> path-error;
+    in-out property <string> path-text;
+    callback scan-drive(); callback scan-folder(); callback cancel(); callback open-folder();
+    callback moved(length,length); callback left(); callback pressed(length,length);
+    callback mount-select(int); callback mount-confirm(); callback mount-dismiss(); callback mount-retry();
+    callback path-confirm(); callback path-dismiss();
+    VerticalLayout {
+        padding: 12px; spacing: 8px;
+        if root.has-tree || root.scanning : HorizontalLayout {
+            spacing: 8px;
+            Button { horizontal-stretch: 0; text: "Scan drive"; enabled: !root.picking; clicked => { root.scan-drive(); } }
+            Button { horizontal-stretch: 0; text: "Scan folder"; enabled: !root.picking; clicked => { root.scan-folder(); } }
+            Button { horizontal-stretch: 0; text: "Cancel"; enabled: root.scanning; clicked => { root.cancel(); } }
+            Rectangle { horizontal-stretch: 1; }
+            Button { horizontal-stretch: 0; text: "Open folder"; enabled: root.has-tree && root.can-open-folder && !root.picking; clicked => { root.open-folder(); } }
+        }
+        if !root.has-tree && !root.scanning : Rectangle {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: center; spacing: 16px;
+                BodyText { text: "Scan a drive or folder"; horizontal-alignment: center; }
+                HorizontalLayout {
+                    alignment: center; spacing: 8px;
+                    Button { text: "Scan drive"; primary: true; enabled: !root.picking; clicked => { root.scan-drive(); } }
+                    Button { text: "Scan folder"; enabled: !root.picking; clicked => { root.scan-folder(); } }
+                }
+            }
+        }
+        if root.has-tree || root.scanning : Sunburst {
+            vertical-stretch: 1;
+            slices: root.slices; lit: root.lit; dim: root.dim; hole: root.hole;
+            dimmer-path: root.dimmer-path;
+            center-path: root.center-path; center-path-short: root.center-path-short; center-path-minimal: root.center-path-minimal; center-size: root.center-size; center-percent: root.center-percent;
+            over-folder: root.over-folder;
+            moved(x,y) => { root.moved(x,y); } left => { root.left(); } pressed(x,y) => { root.pressed(x,y); }
+        }
+        CaptionText { text: root.picking ? "Waiting for folder selection…" : root.status; wrap: word-wrap; }
+    }
+    if root.mount-open : Rectangle {
+        background: Theme.scrim;
+        TouchArea { clicked => { root.mount-dismiss(); } }
+        FocusScope {
+            init => { self.focus(); }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) { root.mount-dismiss(); }
+                else if (e.text == Key.Return) { root.mount-confirm(); }
+                else if (e.text == Key.DownArrow) { root.mount-select(min(root.mount-rows.length - 1,root.mount-selected+1)); }
+                else if (e.text == Key.UpArrow) { root.mount-select(max(0,root.mount-selected - 1)); }
+                return accept;
+            }
+            Rectangle {
+                width: min(parent.width - 32px,700px); height: min(parent.height - 32px,480px);
+                background: Theme.window-bg; border-width: 1px; border-color: Theme.border;
+                TouchArea {}
+                VerticalLayout {
+                    padding: 16px; spacing: 10px;
+                    HeaderText { text: "Select a mount to scan"; }
+                    CaptionText { text: "Other devices are skipped. Same-device bind mounts may be included."; wrap: word-wrap; }
+                    if root.mount-loading : BodyText { text: "Loading mounts…"; }
+                    if root.mount-error != "" : NoticeBox { text: root.mount-error; }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        VerticalLayout {
+                            padding: 1px;
+                            Rectangle {
+                                height: 28px;
+                                background: Theme.header-bg;
+                                HorizontalLayout {
+                                    width: mount-list.width;
+                                    TextCell { text: "Path"; col-width: mount-list.path-width; }
+                                    TextCell { text: "Device"; col-width: mount-list.device-width; }
+                                    TextCell { text: "Filesystem"; col-width: 0; stretch: true; right-border: false; }
+                                }
+                            }
+                            Rectangle {
+                                vertical-stretch: 1;
+                                mount-list := ListView {
+                                    width: parent.width - (mount-bar.visible ? mount-bar.width : 0px);
+                                    height: parent.height;
+                                    vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+                                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                                    property <float> path-width: self.width / 1px * 0.48;
+                                    property <float> device-width: self.width / 1px * 0.30;
+                                    property <int> selected-row: root.mount-selected;
+                                    changed selected-row => {
+                                        if (self.selected-row >= 0) {
+                                            let top = self.selected-row * Theme.row-height;
+                                            if (top < -self.content-y) { self.content-y = -top; }
+                                            else if (top + Theme.row-height > -self.content-y + self.visible-height) {
+                                                self.content-y = self.visible-height - top - Theme.row-height;
+                                            }
+                                        }
+                                    }
+                                    for row[i] in root.mount-rows : TableRow {
+                                        selected: i == root.mount-selected;
+                                        clicked => { root.mount-select(i); }
+                                        HorizontalLayout {
+                                            TextCell { text: row.path; col-width: mount-list.path-width; }
+                                            TextCell { text: row.source; col-width: mount-list.device-width; }
+                                            TextCell { text: row.fs-type; col-width: 0; stretch: true; right-border: false; }
+                                        }
+                                    }
+                                }
+                                mount-bar := ScrollbarV {
+                                    x: parent.width - self.width;
+                                    height: parent.height;
+                                    viewport-size: mount-list.content-height;
+                                    visible-size: mount-list.visible-height;
+                                    offset: -mount-list.content-y;
+                                    scrolled(o) => { mount-list.content-y = -o; }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: end; spacing: 8px;
+                        if root.mount-error != "" : Button { text: "Retry"; clicked => { root.mount-retry(); } }
+                        Button { text: "Cancel"; clicked => { root.mount-dismiss(); } }
+                        Button { text: "Scan"; primary: true; enabled: !root.mount-loading && root.mount-selected >= 0; clicked => { root.mount-confirm(); } }
+                    }
+                }
+            }
+        }
+    }
+    if root.path-open : Rectangle {
+        background: Theme.scrim;
+        TouchArea { clicked => { root.path-dismiss(); } }
+        FocusScope {
+            key-pressed(e) => { if (e.text == Key.Escape) { root.path-dismiss(); } return accept; }
+            Rectangle {
+                width: min(parent.width - 32px,560px); height: 230px;
+                background: Theme.window-bg; border-width: 1px; border-color: Theme.border;
+                TouchArea {}
+                VerticalLayout {
+                    padding: 16px; spacing: 12px;
+                    HeaderText { text: "Enter a folder path"; }
+                    TextField { text <=> root.path-text; placeholder: "/home"; init => { self.focus-field(); } accepted(t) => { root.path-confirm(); } }
+                    if root.path-checking : CaptionText { text: "Checking folder…"; }
+                    if !root.path-checking && root.path-error != "" : NoticeBox { text: root.path-error; }
+                    HorizontalLayout {
+                        alignment: end; spacing: 8px;
+                        Button { text: "Cancel"; clicked => { root.path-dismiss(); } }
+                        Button { text: "Scan"; primary: true; enabled: !root.path-checking && root.path-text != ""; clicked => { root.path-confirm(); } }
+                    }
+                }
+            }
+        }
+    }
+}

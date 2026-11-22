@@ -1,0 +1,29 @@
+# Build output
+/target/
+build/
+build-*/
+dist/
+
+# Editors / tooling
+.idea/
+.vscode/
+*.swp
+.cache/
+
+# Local data
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.bak
+
+/reference/
+
+# Throwaway spike output
+spikes/**/target/
+
+# Misc
+archive.sh
+archive.zip
+*.patch
+.pi
+TODO.txt

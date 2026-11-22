@@ -1,0 +1,105 @@
+import { Theme } from "theme.slint";
+import { HeaderText, BodyText, CaptionText, BigNumber, MonoText } from "widgets/text.slint";
+import { Button, Checkbox, Radio, Separator, Badge, HeatCell, ScrollbarV, TextField, Slider, SpinBox, ComboBox, Segmented, TipBubble } from "widgets/controls.slint";
+import { Icon } from "widgets/icon.slint";
+import { Sunburst } from "widgets/sunburst.slint";
+import { SunSlice } from "structs.slint";
+
+// Dev-only widget gallery (`btm --gallery [--dark|--light]`); used for screenshot goldens.
+export component WidgetGallery inherits Window {
+    title: "btm widget gallery";
+    icon: @image-url("../assets/icons/bowsers_task_manager.png");
+    min-width: 700px;
+    min-height: 700px;
+    in property <[SunSlice]> disk-sample;
+    background: Theme.window-bg;
+    in-out property <float> slider-value: 40;
+    in-out property <bool> check: true;
+    in-out property <int> seg: 0;
+    in-out property <string> field: "";
+    in-out property <length> scroll: 0px;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        HeaderText { text: "Typography"; }
+        HorizontalLayout {
+            spacing: 24px;
+            BodyText { text: "Body 0123456789"; }
+            CaptionText { text: "Caption text"; }
+            MonoText { text: "mono 0x1F"; }
+            BigNumber { text: "12%"; }
+        }
+        Separator { }
+        HeaderText { text: "Buttons"; }
+        HorizontalLayout {
+            spacing: 8px;
+            Button { text: "Default"; }
+            Button { text: "Primary"; primary: true; }
+            Button { text: "Disabled"; enabled: false; }
+        }
+        HeaderText { text: "Choice"; }
+        HorizontalLayout {
+            spacing: 16px;
+            Checkbox { text: "Checked"; checked <=> root.check; }
+            Checkbox { text: "Unchecked"; }
+            Checkbox { text: "Disabled"; enabled: false; }
+            Radio { text: "Selected"; selected: true; }
+            Radio { text: "Idle"; }
+        }
+        HeaderText { text: "Inputs"; }
+        HorizontalLayout {
+            spacing: 12px;
+            TextField { text <=> root.field; placeholder: "Search"; }
+            SpinBox { value: 5; }
+            ComboBox { model: ["SIGTERM", "SIGKILL", "SIGHUP"]; }
+            Segmented { items: ["System", "User"]; current <=> root.seg; }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Slider { value <=> root.slider-value; minimum: -20; maximum: 19; }
+            Text { text: "\{root.slider-value}"; color: Theme.text; }
+        }
+        HeaderText { text: "Heat cells and badges"; }
+        HorizontalLayout {
+            spacing: 2px;
+            for b in [0, 1, 2, 3, 4] : HeatCell {
+                width: 70px;
+                height: 22px;
+                band: b;
+                text: "\{b * 12}%";
+            }
+            Rectangle { width: 12px; }
+            Badge { letter: "P"; tint: Theme.core-p; }
+            Badge { letter: "E"; tint: Theme.core-e; }
+        }
+        HeaderText { text: "Icons"; }
+        HorizontalLayout {
+            spacing: 10px;
+            Icon { name: "check"; }
+            Icon { name: "chevron-right"; }
+            Icon { name: "chevron-down"; }
+            Icon { name: "caret-up"; }
+            Icon { name: "close"; }
+            Icon { name: "arrow-right"; }
+            Icon { name: "shield"; }
+            Icon { name: "tray"; }
+        }
+        HeaderText { text: "Disk scanner"; }
+        Sunburst {
+            vertical-stretch: 1; min-height: 260px; max-height: 260px;
+            hole: 64px; slices: root.disk-sample;
+            center-path: "/home"; center-size: "4.00 GB"; center-percent: "100%";
+        }
+        Rectangle { vertical-stretch: 1; }
+    }
+    ScrollbarV {
+        x: parent.width - self.width - 2px;
+        y: 8px;
+        height: 120px;
+        viewport-size: 400px;
+        visible-size: 120px;
+        offset: root.scroll;
+        scrolled(o) => { root.scroll = o; }
+    }
+}

@@ -1,0 +1,222 @@
+import { Theme } from "../theme.slint";
+import { BodyText } from "text.slint";
+import { Icon } from "icon.slint";
+
+export global TableMetrics {
+    out property <length> cell-padding: 8px;
+    out property <length> sort-icon-size: 9px;
+    out property <length> icon-size: 16px;
+    out property <length> icon-gap: 6px;
+}
+
+// Right grid line of a table cell, plus a bottom line when `bottom` is set (header cells).
+export component CellBorders inherits Rectangle {
+    in property <bool> bottom: false;
+    in property <bool> right: true;
+    if root.right : Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        background: Theme.border;
+    }
+    if root.bottom : Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+}
+
+// Draggable edge of a column; reports the new width in pixels.
+export component ResizeHandle inherits Rectangle {
+    in property <float> value;
+    in property <bool> left-edge: false;
+    callback resized(float);
+    background: handle.has-hover || handle.pressed ? Theme.accent.with-alpha(0.5) : transparent;
+    if root.left-edge : Rectangle {
+        width: 1px;
+        height: parent.height;
+        background: Theme.border;
+    }
+    handle := TouchArea {
+        property <length> start-x;
+        property <float> start-width;
+        mouse-cursor: MouseCursor.col-resize;
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                self.start-x = self.absolute-position.x + self.mouse-x;
+                self.start-width = root.value;
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.resized(self.start-width + (root.left-edge ? -1 : 1) * ((self.absolute-position.x + self.mouse-x) - self.start-x) / 1px);
+            }
+        }
+    }
+}
+
+// A column of a table: fixed width, or the remaining space when `stretch` is set.
+export component ColumnSlot inherits Rectangle {
+    in property <float> col-width: 100;
+    in property <bool> stretch: false;
+    horizontal-stretch: root.stretch ? 1 : 0;
+    min-width: root.col-width * 1px;
+    max-width: root.stretch ? 100000px : root.col-width * 1px;
+}
+
+// Single-line text cell.
+export component TextCell inherits ColumnSlot {
+    in property <string> text;
+    in property <color> text-color: Theme.text;
+    in property <TextHorizontalAlignment> alignment: left;
+    in property <bool> right-border: true;
+    clip: true;
+    BodyText {
+        x: TableMetrics.cell-padding;
+        width: parent.width - 2 * TableMetrics.cell-padding;
+        height: parent.height;
+        text: root.text;
+        color: root.text-color;
+        horizontal-alignment: root.alignment;
+        overflow: elide;
+    }
+    CellBorders { right: root.right-border; }
+}
+
+// Text cell with an icon (the child element) to its left; the owner positions the icon.
+export component IconTextCell inherits ColumnSlot {
+    in property <string> text;
+    clip: true;
+    @children
+    BodyText {
+        x: TableMetrics.cell-padding + TableMetrics.icon-size + TableMetrics.icon-gap;
+        width: parent.width - self.x - TableMetrics.cell-padding;
+        height: parent.height;
+        text: root.text;
+        overflow: elide;
+    }
+    CellBorders { }
+}
+
+// Column header that cannot be clicked, but can be resized.
+export component TitleCell inherits ColumnSlot {
+    in property <string> title;
+    in property <color> title-color: Theme.text-secondary;
+    in property <bool> bold: false;
+    // The last column takes the remaining width and has no right edge or resize handle.
+    in property <bool> last: false;
+    in property <bool> resize-left: false;
+    callback resized(float);
+    stretch: root.last;
+    background: Theme.header-bg;
+    clip: true;
+    BodyText {
+        x: TableMetrics.cell-padding;
+        width: parent.width - 2 * TableMetrics.cell-padding;
+        height: parent.height;
+        text: root.title;
+        color: root.title-color;
+        font-family: root.bold ? Theme.font-header : Theme.font-body;
+        font-weight: root.bold ? Theme.font-header-weight : 400;
+        overflow: elide;
+    }
+    CellBorders { bottom: true; right: !root.last && !root.resize-left; }
+    if !root.last : ResizeHandle {
+        x: root.resize-left ? 0px : parent.width - 4px;
+        width: 5px;
+        left-edge: root.resize-left;
+        value: root.col-width;
+        resized(w) => { root.resized(w); }
+    }
+}
+
+// Text cell that wraps onto as many lines as it needs, aligned to the top. Its preferred height
+// is the height of the wrapped text, so a row can grow to fit its tallest cell.
+export component WrapCell inherits ColumnSlot {
+    in property <string> text;
+    in property <color> text-color: Theme.text;
+    in property <bool> last: false;
+    in property <bool> italic: false;
+    stretch: root.last;
+    in property <length> vertical-padding: 4px;
+    preferred-height: label.preferred-height + 2 * root.vertical-padding;
+    clip: true;
+    label := BodyText {
+        x: TableMetrics.cell-padding;
+        y: root.vertical-padding;
+        width: root.width - 2 * TableMetrics.cell-padding;
+        height: self.preferred-height;
+        text: root.text;
+        color: root.text-color;
+        font-italic: root.italic;
+        wrap: word-wrap;
+        vertical-alignment: top;
+    }
+    CellBorders { bottom: true; right: !root.last; }
+}
+
+// Clickable, resizable column header with a sort arrow at its right edge.
+export component SortHeader inherits ColumnSlot {
+    in property <string> title;
+    // 0 none, 1 ascending, 2 descending
+    in property <int> sort: 0;
+    callback clicked();
+    callback resized(float);
+    background: touch.has-hover ? Theme.hover : Theme.header-bg;
+    clip: true;
+    BodyText {
+        x: TableMetrics.cell-padding;
+        width: parent.width - 2 * TableMetrics.cell-padding - TableMetrics.sort-icon-size;
+        height: parent.height;
+        text: root.title;
+        color: Theme.text-secondary;
+        overflow: elide;
+    }
+    if root.sort != 0 : Icon {
+        name: root.sort == 1 ? "caret-down" : "caret-up";
+        width: TableMetrics.sort-icon-size;
+        height: TableMetrics.sort-icon-size;
+        x: parent.width - self.width - TableMetrics.cell-padding;
+        y: (parent.height - self.height) / 2;
+        tint: Theme.text-secondary;
+    }
+    CellBorders { bottom: true; }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    ResizeHandle {
+        x: parent.width - 4px;
+        width: 5px;
+        value: root.col-width;
+        resized(w) => { root.resized(w); }
+    }
+}
+
+// Selectable, hoverable table row. Children are laid over the click area.
+export component TableRow inherits Rectangle {
+    in property <bool> selected;
+    out property <bool> hovered: touch.has-hover;
+    out property <length> pointer-x: touch.mouse-x;
+    // Modifier keys held when the button was last pressed.
+    out property <bool> ctrl-held: false;
+    out property <bool> shift-held: false;
+    callback clicked();
+    callback double-clicked();
+    callback context-requested(length, length);
+    in property <color> row-background: transparent;
+    height: Theme.row-height;
+    background: root.selected ? Theme.selection : touch.has-hover && root.row-background == transparent ? Theme.hover : root.row-background;
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+        double-clicked => { root.double-clicked(); }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.ctrl-held = e.modifiers.control;
+                root.shift-held = e.modifiers.shift;
+            }
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                root.context-requested(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    @children
+}

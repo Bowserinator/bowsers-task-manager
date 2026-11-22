@@ -1,0 +1,154 @@
+import { Theme } from "../theme.slint";
+import { Icon } from "../widgets/icon.slint";
+import { BodyText, CaptionText } from "../widgets/text.slint";
+import { Button, ComboBox, Segmented, TipBubble } from "../widgets/controls.slint";
+
+export component StatusBar inherits Rectangle {
+    in property <bool> compact: false;
+    in property <bool> elevated: false;
+    in property <string> privilege-text: "";
+    in property <string> storage-status;
+    in property <bool> end-task-enabled: false;
+    // The bottom-right action button: "End task", or Enable/Disable on the Startup tab.
+    in property <string> action-text: "End task";
+    in property <bool> action-visible: true;
+    in property <length> bound-width: 900px;
+    // Services scope toggle, shown left of the privilege indicator.
+    in property <bool> scope-visible: false;
+    in-out property <int> scope: 0;
+    callback scope-selected(int);
+    in property <bool> journal-visible: false;
+    in property <string> services-status;
+    in property <string> journal-status;
+    in property <[string]> journal-levels;
+    in property <[string]> journal-ranges;
+    property <int> journal-priority: 4;
+    property <int> journal-range: 0;
+    callback journal-filter-selected(int, int);
+    callback toggle-compact();
+    callback end-task();
+    callback shield-clicked();
+
+    height: Theme.statusbar-height;
+    horizontal-stretch: 1;
+    background: Theme.window-bg;
+
+    Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.border;
+    }
+    HorizontalLayout {
+        y: 1px;
+        width: parent.width;
+        height: parent.height - 1px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 12px;
+        // Fewer / More details
+        Rectangle {
+            width: details-row.preferred-width + 16px;
+            background: details-touch.has-hover ? Theme.hover : transparent;
+            details-row := HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                Rectangle {
+                    width: 14px;
+                    Icon {
+                        name: root.compact ? "chevron-down" : "chevron-up";
+                    }
+                }
+                BodyText {
+                    text: root.compact ? "More details" : "Fewer details";
+                }
+            }
+            details-touch := TouchArea {
+                clicked => { root.toggle-compact(); }
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            if root.storage-status != "" || (!root.compact && (root.journal-visible || root.services-status != "")) : CaptionText {
+                text: root.storage-status != "" ? root.storage-status : root.journal-visible ? root.journal-status : root.services-status;
+                width: parent.width;
+                height: parent.height;
+                overflow: elide;
+            }
+        }
+        if !root.compact && root.scope-visible : Rectangle {
+            width: 140px;
+            Segmented {
+                y: (parent.height - self.height) / 2;
+                width: parent.width;
+                items: ["System", "User"];
+                current <=> root.scope;
+                selected(i) => { root.scope-selected(i); }
+            }
+        }
+        if !root.compact && root.journal-visible : HorizontalLayout {
+            spacing: 6px;
+            Rectangle {
+                width: 60px;
+                ComboBox {
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width;
+                    min-width: 0px;
+                    open-above: true;
+                    model: root.journal-ranges;
+                    current <=> root.journal-range;
+                    selected(i) => { root.journal-filter-selected(root.journal-priority, i); }
+                }
+            }
+            Rectangle {
+                width: 104px;
+                ComboBox {
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width;
+                    min-width: 0px;
+                    open-above: true;
+                    model: root.journal-levels;
+                    current <=> root.journal-priority;
+                    selected(i) => { root.journal-filter-selected(i, root.journal-range); }
+                }
+            }
+        }
+        // privilege shield
+        if !root.compact : Rectangle {
+            width: shield-row.preferred-width + 12px;
+            background: shield-touch.has-hover ? Theme.hover : transparent;
+            shield-row := HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                Rectangle {
+                    width: 14px;
+                    Icon {
+                        name: "shield";
+                        tint: root.elevated ? Theme.accent : Theme.text-secondary;
+                    }
+                }
+                CaptionText {
+                    text: root.privilege-text;
+                }
+            }
+            shield-touch := TouchArea {
+                clicked => { root.shield-clicked(); }
+            }
+            TipBubble {
+                text: "Authentication is added in a later phase";
+                hovered: shield-touch.has-hover;
+                bound-width: root.bound-width;
+            }
+        }
+        Rectangle {
+            width: root.action-visible ? 90px : 0px;
+            visible: root.action-visible;
+            Button {
+                y: (parent.height - self.height) / 2;
+                width: parent.width;
+                text: root.action-text;
+                enabled: root.end-task-enabled;
+                clicked => { root.end-task(); }
+            }
+        }
+    }
+}

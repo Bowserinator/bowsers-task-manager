@@ -1,0 +1,25 @@
+[package]
+name = "btm-platform-linux"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+systemd-journal = ["btm-ipc/systemd-journal"]
+
+[dependencies]
+thiserror.workspace = true
+btm-core.workspace = true
+btm-ipc.workspace = true
+libc.workspace = true
+diskuse-core.workspace = true
+percent-encoding.workspace = true
+libloading = "0.8"
+neli-wifi = "0.6"
+netdev = "0.47"
+smbios-lib = "0.9.4"
+tracing.workspace = true
+zbus = "5.19"
+
+[dev-dependencies]
+tempfile.workspace = true

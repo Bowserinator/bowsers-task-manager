@@ -1,0 +1,746 @@
+import { Theme } from "theme.slint";
+import { MenuEntry, ProcRow, ColumnInfo, SidebarItem, PerfGraph, TickMark, TileSection, StatItem, BarSeg, StartupRow, ServiceRow, SysLine, LogoSeg, AffinityCpu, SignalRow, ErrRow, GraphSeries, LegendItem, CoreTile } from "structs.slint";
+import { JournalRow, SunSlice, DiskMountRow } from "structs.slint";
+import { DiskScannerPage } from "tabs/disk-scanner.slint";
+import { ContainersPage } from "tabs/containers.slint";
+import { ContainerLine } from "structs.slint";
+import { PlotMetrics } from "widgets/graph.slint";
+import { MenuBar } from "chrome/menubar.slint";
+import { TabBar } from "chrome/tabbar.slint";
+import { StatusBar } from "chrome/statusbar.slint";
+import { SearchBar } from "chrome/searchbar.slint";
+import { MenuPanel } from "chrome/menu-popup.slint";
+import { ModalDialog } from "dialogs/modal.slint";
+import { NiceDialog } from "dialogs/nice.slint";
+import { AffinityDialog } from "dialogs/affinity.slint";
+import { SignalDialog } from "dialogs/signal-picker.slint";
+import { ErrorDialog } from "dialogs/error.slint";
+import { DetailsDialog } from "dialogs/details.slint";
+import { LogsDialog } from "dialogs/logs.slint";
+import { ProcessesPage } from "tabs/processes.slint";
+import { PerformancePage } from "tabs/performance.slint";
+import { StartupPage } from "tabs/startup.slint";
+import { ServicesPage } from "tabs/services.slint";
+import { SysinfoPage } from "tabs/sysinfo.slint";
+import { SystemdPage } from "tabs/systemd.slint";
+import { WidgetGallery } from "gallery.slint";
+
+// Rust sets `Theme.mode` through this export.
+export { ContainerLine, SunSlice, DiskMountRow, Theme, PlotMetrics, MenuEntry, WidgetGallery, ProcRow, ColumnInfo, SidebarItem, PerfGraph, TickMark, TileSection, StatItem, BarSeg, StartupRow, ServiceRow, JournalRow, SysLine, LogoSeg, AffinityCpu, SignalRow, ErrRow, GraphSeries, LegendItem, CoreTile }
+
+export component MainWindow inherits Window {
+    title: "Bowser's Task Manager";
+    icon: @image-url("../assets/icons/bowsers_task_manager.png");
+    background: Theme.window-bg;
+    min-width: root.compact ? 320px : Theme.min-width;
+    min-height: root.compact ? 200px : Theme.min-height;
+    // Rust sets the saved size before the window is shown, so it opens at that size right away.
+    in property <length> initial-width: 0px;
+    in property <length> initial-height: 0px;
+    preferred-width: root.initial-width > 0px ? root.initial-width : Theme.default-width;
+    preferred-height: root.initial-height > 0px ? root.initial-height : Theme.default-height;
+    default-font-family: Theme.font-body;
+    default-font-size: Theme.text-size;
+
+    // ---- chrome state owned by Rust ----
+    in property <[string]> tab-labels;
+    in-out property <int> current-tab: 0;
+    // Which page is shown; unlike `current-tab` it does not change when a tab is hidden.
+    in property <int> current-page: 0;
+    in property <bool> compact: false;
+    in property <bool> elevated: false;
+    in property <string> privilege-text: "Standard user";
+    in property <string> storage-status;
+    in property <bool> action-enabled: false;
+    in property <string> action-text: "End task";
+    in property <bool> action-visible: true;
+
+    in property <[MenuEntry]> menu-entries;
+    in property <[MenuEntry]> submenu-entries;
+    // 0..2 menu bar menus, 3 = context menu
+    in-out property <int> open-menu: -1;
+    in property <int> menu-highlight: -1;
+    in property <int> submenu-highlight: -1;
+    in property <length> ctx-x: 0px;
+    in property <length> ctx-y: 0px;
+
+    // ---- message / confirmation modal ----
+    in-out property <bool> modal-open: false;
+    in property <string> modal-title;
+    in property <string> modal-body;
+    in property <string> modal-ok-text: "OK";
+    in property <string> modal-cancel-text: "Cancel";
+    in property <bool> modal-has-cancel: false;
+
+    // ---- Processes ----
+    in property <[ColumnInfo]> proc-columns;
+    in property <[ProcRow]> proc-rows;
+    in property <bool> search-open: false;
+    in-out property <string> search-text;
+    in property <string> search-status;
+    in property <int> reveal-row: -1;
+    in property <int> reveal-nonce: 0;
+
+    // ---- Users ----
+    in property <[ColumnInfo]> users-columns;
+    in property <[ProcRow]> users-rows;
+    in property <length> users-columns-width;
+    in property <int> users-reveal-row: -1;
+    in property <int> users-reveal-nonce: 0;
+
+    // ---- Ports ----
+    in property <[ColumnInfo]> ports-columns;
+    in property <[ProcRow]> ports-rows;
+    in property <length> ports-columns-width;
+    in property <int> ports-reveal-row: -1;
+    in property <int> ports-reveal-nonce: 0;
+
+    // ---- Sysinfo ----
+    in property <[LogoSeg]> sysinfo-logo;
+    in property <int> sysinfo-logo-cols;
+    in property <int> sysinfo-logo-rows;
+    in property <string> sysinfo-title;
+    in property <[SysLine]> sysinfo-lines;
+
+    // ---- Performance ----
+    in property <[SidebarItem]> perf-sidebar;
+    in-out property <length> perf-sidebar-width: Theme.sidebar-width;
+    in property <string> perf-title;
+    in property <string> perf-subtitle;
+    in property <int> perf-tint: 0;
+    in property <bool> perf-estimated: false;
+    in property <string> perf-banner;
+    in property <[[PerfGraph]]> perf-graph-rows;
+    in property <[string]> perf-tips;
+    in property <[TickMark]> perf-ticks;
+    in property <[TickMark]> perf-mini-ticks;
+    in property <[TileSection]> perf-tiles;
+    in property <[BarSeg]> perf-bar;
+    in property <[StatItem]> perf-big;
+    in property <[StatItem]> perf-info;
+    in property <[StatItem]> perf-info-right;
+
+    // ---- Startup / Services ----
+    in property <[StartupRow]> startup-rows;
+    in property <[int]> startup-sorts: [0, 0, 0, 0];
+    in property <[float]> startup-col-widths: [220, 140, 90, 300];
+    in property <int> startup-reveal-row: -1;
+    in property <int> startup-reveal-nonce: 0;
+    in property <[ServiceRow]> services-rows;
+    in property <bool> services-multiple-scopes;
+    in property <string> services-group-title: "Group";
+    in property <string> services-backend-label;
+    in property <int> services-reveal-row: -1;
+    in property <int> services-reveal-nonce: 0;
+    in-out property <int> services-scope: 0;
+    in property <[int]> services-sorts: [0, 0, 0, 0, 0, 0];
+    in property <[float]> services-col-widths: [200, 60, 300, 90, 100, 140];
+
+    in property <[JournalRow]> journal-rows;
+    in property <int> journal-selected-row: -1;
+    callback journal-row-selected(int);
+    in property <string> journal-status;
+    in property <[string]> journal-levels;
+    in property <[string]> journal-ranges;
+    callback journal-filter-selected(int, int);
+    callback journal-row-context(int, length, length);
+
+    // ---- dialogs: 0 none, 1 nice, 2 affinity, 3 signal picker, 4 error, 5 details, 6 logs ----
+    in-out property <int> dialog: 0;
+    in property <string> dialog-title;
+    in property <int> nice-initial: 0;
+    in property <[AffinityCpu]> affinity-cpus;
+    in property <int> affinity-count: 0;
+    in property <bool> affinity-classes: false;
+    in property <[SignalRow]> signal-rows;
+    in property <string> err-detail;
+    in property <string> err-hint;
+    in property <bool> err-detailed: false;
+    in property <[ErrRow]> err-rows;
+    in property <bool> err-can-retry: false;
+    in property <[string]> det-sections;
+    in-out property <int> det-section: 0;
+    in property <int> det-kind: 0;
+    in property <[string]> det-columns;
+    in property <[[string]]> det-rows;
+    in property <[bool]> det-muted;
+    in property <[float]> det-col-widths;
+    in property <length> det-columns-width;
+    in property <string> det-placeholder;
+    in property <bool> det-can-auth: false;
+    in property <bool> det-searchable: false;
+    in-out property <string> det-search;
+    in property <string> logs-text;
+
+    // ---- callbacks to Rust: chrome ----
+    callback menu-open-request(int);
+    callback menu-close();
+    callback menu-activate(string);
+    callback submenu-hover(string);
+    callback menu-nav(int);
+    callback tab-selected(int);
+    callback tab-cycle(int);
+    // Key text of a number key; selects that tab and returns true when it names a visible tab.
+    callback tab-number-key(string) -> bool;
+    callback toggle-compact();
+    callback action-clicked();
+    callback refresh-now();
+    callback shield-clicked();
+    callback modal-result(bool);
+    // A new snapshot was published (called from the collector bridge).
+    callback snapshot-ready();
+    // True while Ctrl is held: new data is not shown until it is released.
+    in-out property <bool> updates-paused: false;
+    callback updates-resumed();
+    // Key name (see `key-name`), control, shift. Returns true when handled.
+    callback page-key(string, bool, bool) -> bool;
+
+    // ---- callbacks to Rust: pages ----
+    in property <length> proc-columns-width;
+    callback det-debug-dump();
+    callback proc-header-clicked(string);
+    callback proc-header-context(string, length, length);
+    callback proc-column-resized(string, float);
+    callback proc-row-clicked(string, bool, bool);
+    callback proc-row-double-clicked(string);
+    callback proc-row-toggled(string);
+    callback proc-row-context(string, length, length);
+    callback proc-search-edited(string);
+    callback proc-search-accepted();
+    callback proc-search-close();
+    callback proc-viewport(int, int);
+    callback users-header-clicked(string);
+    callback users-header-context(string, length, length);
+    callback users-column-resized(string, float);
+    callback users-row-clicked(string, bool, bool);
+    callback users-row-double-clicked(string);
+    callback users-row-toggled(string);
+    callback users-row-context(string, length, length);
+    callback users-viewport(int, int);
+    callback ports-header-clicked(string);
+    callback ports-header-context(string, length, length);
+    callback ports-column-resized(string, float);
+    callback ports-row-clicked(string, bool, bool);
+    callback ports-row-double-clicked(string);
+    callback ports-row-toggled(string);
+    callback ports-row-context(string, length, length);
+    callback ports-viewport(int, int);
+    callback perf-device-selected(string);
+    callback perf-sidebar-resized(length);
+    callback perf-graph-hovered(int, float);
+    callback perf-graph-context(length, length);
+    callback startup-header(int);
+    callback startup-column-resized(int, float);
+    callback startup-row-clicked(string, bool, bool);
+    callback startup-viewport(int, int);
+    callback startup-row-context(string, length, length);
+    callback services-scope-selected(int);
+    callback services-header(int);
+    callback services-column-resized(int, float);
+    callback services-row-clicked(string, bool, bool);
+    callback services-viewport(int, int);
+    callback services-row-double-clicked(string);
+    callback services-row-context(string, length, length);
+
+    // ---- callbacks to Rust: dialogs ----
+    callback dialog-close();
+    callback nice-apply(int, bool, int, int);
+    callback affinity-toggle(int);
+    callback affinity-preset(int);
+    callback affinity-apply();
+    callback signal-send(int);
+    callback err-retry();
+    callback err-copy();
+    callback det-section-selected(int);
+    callback det-search-edited(string);
+    callback det-copy-all();
+    callback det-copy-row(int);
+    callback det-authenticate();
+    callback det-column-resized(int, float);
+    callback logs-copy();
+
+    property <length> sub-y: 0px;
+    property <bool> is-ctx: root.open-menu == 3;
+    property <length> panel-x: root.is-ctx ? root.ctx-x : root.menu-x(root.open-menu);
+    property <length> panel-y: root.is-ctx ? root.ctx-y : Theme.menubar-height;
+
+    pure function menu-x(i: int) -> length {
+        return i == 0 ? 4px : i == 1 ? 48px : 114px;
+    }
+
+    // Keyboard keys are sent to Rust as plain names so Rust needs no knowledge of Slint key codes.
+    pure function key-name(t: string) -> string {
+        return t == Key.Escape ? "escape"
+            : t == Key.Delete ? "delete"
+            : t == Key.UpArrow ? "up"
+            : t == Key.DownArrow ? "down"
+            : t == Key.LeftArrow ? "left"
+            : t == Key.RightArrow ? "right"
+            : t == Key.Home ? "home"
+            : t == Key.End ? "end"
+            : t == Key.PageUp ? "pageup"
+            : t == Key.PageDown ? "pagedown"
+            : t == Key.Return ? "enter"
+            : t;
+    }
+
+    public function refocus() {
+        keys.focus();
+    }
+    public function focus-search() {
+        searchbar.focus-field();
+        searchbar.select-text();
+    }
+    // Puts text on the system clipboard (a hidden read-only text input does the copy).
+    public function copy-to-clipboard(text: string) {
+        clip.text = text;
+        clip.select-all();
+        clip.copy();
+    }
+
+    clip := TextInput {
+        x: -40px;
+        y: -40px;
+        width: 10px;
+        height: 10px;
+        opacity: 0;
+        read-only: true;
+    }
+
+    in property <bool> disk-has-tree;
+    in property <bool> disk-scanning;
+    in property <string> disk-status;
+    in property <[SunSlice]> disk-slices;
+    in property <[SunSlice]> disk-lit;
+    in property <float> disk-dim;
+    in property <length> disk-hole: 80px;
+    in property <string> disk-dimmer-path;
+    in property <string> disk-center-path;
+    in property <string> disk-center-path-short;
+    in property <string> disk-center-path-minimal;
+    in property <string> disk-center-size;
+    in property <string> disk-center-percent;
+    in property <bool> disk-over-folder;
+    in property <bool> disk-mount-open;
+    in property <bool> disk-mount-loading;
+    in property <[DiskMountRow]> disk-mount-rows;
+    in property <int> disk-mount-selected: -1;
+    in property <string> disk-mount-error;
+    in property <bool> disk-picking;
+    in property <bool> disk-path-open;
+    in property <bool> disk-path-checking;
+    in property <string> disk-path-error;
+    in-out property <string> disk-path-text;
+    in property <bool> disk-can-open-folder;
+    callback disk-scan-drive(); callback disk-scan-folder(); callback disk-cancel(); callback disk-open-folder();
+    callback disk-moved(length,length); callback disk-left(); callback disk-pressed(length,length);
+    callback disk-mount-select(int); callback disk-mount-confirm(); callback disk-mount-dismiss(); callback disk-mount-retry();
+    callback disk-path-confirm(); callback disk-path-dismiss(); callback disk-ready();
+    in property <[ContainerLine]> container-rows;
+    in property <[float]> container-widths;
+    in property <string> container-message;
+    in property <bool> container-message-error;
+    in property <int> container-reveal-row: -1;
+    in property <int> container-reveal-nonce: 0;
+    in property <int> container-sort-column: -1;
+    in property <int> container-sort-direction;
+    in property <[[string]]> container-fields;
+    callback container-select(int, bool, bool);
+    callback container-toggle(int);
+    callback container-double-click(int);
+    callback container-context(int, length, length);
+    callback container-sort(int);
+    callback container-resize(int, float);
+    callback container-viewport(int, int);
+    callback container-copy(int);
+    callback container-ready();
+    callback logs-refresh();
+
+    // ---- window-wide keyboard shortcuts ----
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.Control || e.text == Key.ControlR) {
+                root.updates-paused = true;
+            }
+            if (root.dialog == 5 && (e.text == "e" || e.text == "E")) {
+                root.det-debug-dump();
+                return accept;
+            }
+            if (root.open-menu >= 0) {
+                if (e.text == Key.Escape) { root.menu-close(); return accept; }
+                if (e.text == Key.UpArrow) { root.menu-nav(-1); return accept; }
+                if (e.text == Key.DownArrow) { root.menu-nav(1); return accept; }
+                if (e.text == Key.Return) { root.menu-nav(2); return accept; }
+                if (e.text == Key.RightArrow) { root.menu-nav(3); return accept; }
+                if (e.text == Key.LeftArrow) { root.menu-nav(4); return accept; }
+            }
+            if (e.modifiers.alt && !root.compact) {
+                if (e.text == "f" || e.text == "F") { root.menu-open-request(0); return accept; }
+                if (e.text == "o" || e.text == "O") { root.menu-open-request(1); return accept; }
+                if (e.text == "v" || e.text == "V") { root.menu-open-request(2); return accept; }
+            }
+            if ((e.modifiers.control || e.modifiers.shift) && !root.compact && root.tab-number-key(e.text)) {
+                return accept;
+            }
+            if (e.modifiers.control && !root.compact) {
+                if (e.text == Key.Tab) { root.tab-cycle(e.modifiers.shift ? -1 : 1); return accept; }
+            }
+            if (e.text == Key.F5) { root.refresh-now(); return accept; }
+            if (root.page-key(root.key-name(e.text), e.modifiers.control, e.modifiers.shift)) {
+                return accept;
+            }
+            return reject;
+        }
+        key-released(e) => {
+            if (root.updates-paused && (e.text == Key.Control || e.text == Key.ControlR || !e.modifiers.control)) {
+                root.updates-paused = false;
+                root.updates-resumed();
+            }
+            return reject;
+        }
+        changed has-focus => {
+            if (!self.has-focus && root.updates-paused) {
+                root.updates-paused = false;
+                root.updates-resumed();
+            }
+        }
+
+        VerticalLayout {
+            if !root.compact : MenuBar {
+                open-menu: root.open-menu;
+                open-request(i) => { root.menu-open-request(i); }
+            }
+            if !root.compact : TabBar {
+                labels: root.tab-labels;
+                current: root.current-tab;
+                selected(i) => { root.tab-selected(i); }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                procs := ProcessesPage {
+                    width: parent.width;
+                    height: parent.height;
+                    visible: root.compact || root.current-page == 0;
+                    columns: root.proc-columns;
+                    rows: root.proc-rows;
+                    columns-width: root.proc-columns-width;
+                    reveal-row: root.reveal-row;
+                    reveal-nonce: root.reveal-nonce;
+                    header-clicked(id) => { root.proc-header-clicked(id); }
+                    header-context(id, x, y) => { root.proc-header-context(id, x, y); }
+                    column-resized(id, w) => { root.proc-column-resized(id, w); }
+                    row-clicked(k, ctrl, shift) => { root.proc-row-clicked(k, ctrl, shift); }
+                    row-double-clicked(k) => { root.proc-row-double-clicked(k); }
+                    row-toggled(k) => { root.proc-row-toggled(k); }
+                    row-context(k, x, y) => { root.proc-row-context(k, x, y); }
+                    viewport-changed(first, count) => { root.proc-viewport(first, count); }
+                }
+                if !root.compact && root.current-page == 1 : PerformancePage {
+                    width: parent.width;
+                    height: parent.height;
+                    sidebar: root.perf-sidebar;
+                    sidebar-width <=> root.perf-sidebar-width;
+                    sidebar-resized(w) => { root.perf-sidebar-resized(w); }
+                    page-title: root.perf-title;
+                    page-subtitle: root.perf-subtitle;
+                    page-tint: root.perf-tint;
+                    estimated: root.perf-estimated;
+                    banner: root.perf-banner;
+                    graph-rows: root.perf-graph-rows;
+                    tips: root.perf-tips;
+                    ticks: root.perf-ticks;
+                    mini-ticks: root.perf-mini-ticks;
+                    tile-sections: root.perf-tiles;
+                    bar: root.perf-bar;
+                    big-stats: root.perf-big;
+                    info: root.perf-info;
+                    info-right: root.perf-info-right;
+                    bound-width: root.width;
+                    device-selected(id) => { root.perf-device-selected(id); }
+                    graph-hovered(id, s) => { root.perf-graph-hovered(id, s); }
+                    graph-context(x, y) => { root.perf-graph-context(x, y); }
+                }
+                if !root.compact : ProcessesPage {
+                    width: parent.width;
+                    height: parent.height;
+                    visible: root.current-page == 2;
+                    columns: root.users-columns;
+                    rows: root.users-rows;
+                    columns-width: root.users-columns-width;
+                    reveal-row: root.users-reveal-row;
+                    reveal-nonce: root.users-reveal-nonce;
+                    header-clicked(id) => { root.users-header-clicked(id); }
+                    header-context(id, x, y) => { root.users-header-context(id, x, y); }
+                    column-resized(id, w) => { root.users-column-resized(id, w); }
+                    row-clicked(k, ctrl, shift) => { root.users-row-clicked(k, ctrl, shift); }
+                    row-double-clicked(k) => { root.users-row-double-clicked(k); }
+                    row-toggled(k) => { root.users-row-toggled(k); }
+                    row-context(k, x, y) => { root.users-row-context(k, x, y); }
+                    viewport-changed(first, count) => { root.users-viewport(first, count); }
+                }
+                if !root.compact : StartupPage {
+                    width: parent.width;
+                    height: parent.height;
+                    visible: root.current-page == 3;
+                    rows: root.startup-rows;
+                    sorts: root.startup-sorts;
+                    col-widths: root.startup-col-widths;
+                    header-clicked(i) => { root.startup-header(i); }
+                    column-resized(i, w) => { root.startup-column-resized(i, w); }
+                    reveal-row: root.startup-reveal-row;
+                    reveal-nonce: root.startup-reveal-nonce;
+                    row-clicked(k, ctrl, shift) => { root.startup-row-clicked(k, ctrl, shift); }
+                    viewport-changed(first, count) => { root.startup-viewport(first, count); }
+                    row-context(k, x, y) => { root.startup-row-context(k, x, y); }
+                }
+                if !root.compact : ServicesPage {
+                    width: parent.width;
+                    height: parent.height;
+                    visible: root.current-page == 4;
+                    rows: root.services-rows;
+                    group-title: root.services-group-title;
+                    sorts: root.services-sorts;
+                    col-widths: root.services-col-widths;
+                    header-clicked(i) => { root.services-header(i); }
+                    column-resized(i, w) => { root.services-column-resized(i, w); }
+                    reveal-row: root.services-reveal-row;
+                    reveal-nonce: root.services-reveal-nonce;
+                    row-clicked(k, ctrl, shift) => { root.services-row-clicked(k, ctrl, shift); }
+                    viewport-changed(first, count) => { root.services-viewport(first, count); }
+                    row-double-clicked(k) => { root.services-row-double-clicked(k); }
+                    row-context(k, x, y) => { root.services-row-context(k, x, y); }
+                }
+                if !root.compact : ProcessesPage {
+                    width: parent.width;
+                    height: parent.height;
+                    visible: root.current-page == 5;
+                    columns: root.ports-columns;
+                    rows: root.ports-rows;
+                    columns-width: root.ports-columns-width;
+                    reveal-row: root.ports-reveal-row;
+                    reveal-nonce: root.ports-reveal-nonce;
+                    header-clicked(id) => { root.ports-header-clicked(id); }
+                    header-context(id, x, y) => { root.ports-header-context(id, x, y); }
+                    column-resized(id, w) => { root.ports-column-resized(id, w); }
+                    row-clicked(k, ctrl, shift) => { root.ports-row-clicked(k, ctrl, shift); }
+                    row-double-clicked(k) => { root.ports-row-double-clicked(k); }
+                    row-toggled(k) => { root.ports-row-toggled(k); }
+                    row-context(k, x, y) => { root.ports-row-context(k, x, y); }
+                    viewport-changed(first, count) => { root.ports-viewport(first, count); }
+                }
+                if !root.compact : SysinfoPage {
+                    width: parent.width;
+                    height: parent.height;
+                    visible: root.current-page == 6;
+                    logo: root.sysinfo-logo; logo-cols: root.sysinfo-logo-cols; logo-rows: root.sysinfo-logo-rows;
+                    title: root.sysinfo-title;
+                    lines: root.sysinfo-lines;
+                }
+                if !root.compact && root.current-page == 8 : ContainersPage {
+                    width: parent.width; height: parent.height;
+                    rows: root.container-rows; widths: root.container-widths; message: root.container-message; message-error: root.container-message-error;
+                    reveal-row: root.container-reveal-row; reveal-nonce: root.container-reveal-nonce; sort-column: root.container-sort-column; sort-direction: root.container-sort-direction;
+                    row-selected(i, ctrl, shift) => { root.container-select(i, ctrl, shift); }
+                    row-double-clicked(i) => { root.container-double-click(i); }
+                    row-toggled(i) => { root.container-toggle(i); }
+                    row-context(i, x, y) => { root.container-context(i, x, y); }
+                    column-clicked(i) => { root.container-sort(i); }
+                    column-resized(i, w) => { root.container-resize(i, w); }
+                    viewport(first, count) => { root.container-viewport(first, count); }
+                }
+                if !root.compact && root.current-page == 9 : DiskScannerPage {
+                    width: parent.width; height: parent.height;
+                    has-tree: root.disk-has-tree; scanning: root.disk-scanning; status: root.disk-status;
+                    slices: root.disk-slices; lit: root.disk-lit; dim: root.disk-dim; hole: root.disk-hole;
+                    dimmer-path: root.disk-dimmer-path;
+                    center-path: root.disk-center-path; center-path-short: root.disk-center-path-short; center-path-minimal: root.disk-center-path-minimal; center-size: root.disk-center-size; center-percent: root.disk-center-percent;
+                    over-folder: root.disk-over-folder;
+                    mount-open: root.disk-mount-open; mount-loading: root.disk-mount-loading;
+                    mount-rows: root.disk-mount-rows; mount-selected: root.disk-mount-selected; mount-error: root.disk-mount-error;
+                    picking: root.disk-picking;
+                    path-open: root.disk-path-open; path-text <=> root.disk-path-text;
+                    path-checking: root.disk-path-checking; path-error: root.disk-path-error;
+                    can-open-folder: root.disk-can-open-folder;
+                    scan-drive => { root.disk-scan-drive(); } scan-folder => { root.disk-scan-folder(); } cancel => { root.disk-cancel(); }
+                    open-folder => { root.disk-open-folder(); }
+                    moved(x,y) => { root.disk-moved(x,y); } left => { root.disk-left(); } pressed(x,y) => { root.disk-pressed(x,y); }
+                    mount-select(i) => { root.disk-mount-select(i); } mount-confirm => { root.disk-mount-confirm(); }
+                    mount-dismiss => { root.disk-mount-dismiss(); } mount-retry => { root.disk-mount-retry(); }
+                    path-confirm => { root.disk-path-confirm(); } path-dismiss => { root.disk-path-dismiss(); }
+                }
+                if !root.compact && root.current-page == 7 : SystemdPage {
+                    width: parent.width;
+                    height: parent.height;
+                    rows: root.journal-rows;
+                    selected-row: root.journal-selected-row;
+                    row-selected(i) => { root.journal-row-selected(i); }
+                    row-context(i, x, y) => { root.journal-row-context(i, x, y); }
+                }
+            }
+            searchbar := SearchBar {
+                open: root.search-open;
+                placeholder: root.compact ? "Search by name, PID or command"
+                    : root.current-page == 3 ? "Search startup entries"
+                    : root.current-page == 4 ? "Search services"
+                    : root.current-page == 7 || root.current-page == 8 ? "Search" : "Search by name, PID or command";
+                status: !root.compact && (root.current-page == 7 || root.current-page == 8) ? "" : root.search-status;
+                text <=> root.search-text;
+                edited(t) => { root.proc-search-edited(t); }
+                accepted => { root.proc-search-accepted(); }
+                closed => { root.proc-search-close(); }
+                leave => { root.refocus(); }
+                navigate(e) => { root.page-key(root.key-name(e.text), false, e.modifiers.shift); }
+            }
+            StatusBar {
+                compact: root.compact;
+                elevated: root.elevated;
+                privilege-text: root.privilege-text;
+                storage-status: root.storage-status;
+                scope-visible: root.current-page == 4 && root.services-multiple-scopes;
+                services-status: root.current-page == 4 ? root.services-backend-label : "";
+                scope <=> root.services-scope;
+                scope-selected(i) => { root.services-scope-selected(i); }
+                journal-visible: root.current-page == 7;
+                journal-status: root.journal-status;
+                journal-levels: root.journal-levels;
+                journal-ranges: root.journal-ranges;
+                journal-filter-selected(priority, range) => { root.journal-filter-selected(priority, range); }
+                end-task-enabled: root.action-enabled;
+                action-text: root.action-text;
+                action-visible: root.action-visible;
+                bound-width: root.width;
+                toggle-compact => { root.toggle-compact(); }
+                end-task => { root.action-clicked(); }
+                shield-clicked => { root.shield-clicked(); }
+            }
+        }
+    }
+
+    // ---- menu overlay (menu bar menus and context menus): click outside closes ----
+    if root.open-menu >= 0 && (!root.compact || root.is-ctx) : Rectangle {
+        // Keep the menu headers reachable while blocking clicks everywhere else.
+        for bar-gap in [false, true] : TouchArea {
+            enabled: !bar-gap || !root.is-ctx;
+            x: bar-gap ? root.menu-x(2) + 50px : 0px;
+            y: bar-gap || root.is-ctx ? 0px : Theme.menubar-height;
+            width: max(0px, parent.width - self.x);
+            height: bar-gap ? Theme.menubar-height : max(0px, parent.height - self.y);
+            clicked => { root.menu-close(); }
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                    root.menu-close();
+                }
+            }
+        }
+        MenuPanel {
+            x: root.panel-x;
+            y: root.panel-y;
+            entries: root.menu-entries;
+            highlight: root.menu-highlight;
+            bound-width: root.width;
+            activated(id) => { root.menu-activate(id); }
+            row-hovered(id, kind, y) => {
+                if (kind == 3) {
+                    root.sub-y = y;
+                }
+                root.submenu-hover(kind == 3 ? id : "");
+            }
+        }
+        if root.submenu-entries.length > 0 : MenuPanel {
+            x: root.panel-x + Theme.menu-width * 2 > root.width ? root.panel-x - Theme.menu-width + 2px : root.panel-x + Theme.menu-width - 2px;
+            y: max(0px, min(root.panel-y + root.sub-y, root.height - root.submenu-entries.length * Theme.menu-row-height - 8px));
+            entries: root.submenu-entries;
+            highlight: root.submenu-highlight;
+            bound-width: root.width;
+            activated(id) => { root.menu-activate(id); }
+        }
+    }
+
+    // ---- dialogs ----
+    if root.dialog == 1 : NiceDialog {
+        title: root.dialog-title;
+        initial: root.nice-initial;
+        apply(n, io, cls, lvl) => { root.nice-apply(n, io, cls, lvl); }
+        cancel => { root.dialog-close(); }
+    }
+    if root.dialog == 2 : AffinityDialog {
+        title: root.dialog-title;
+        cpus: root.affinity-cpus;
+        selected-count: root.affinity-count;
+        has-classes: root.affinity-classes;
+        toggled(i) => { root.affinity-toggle(i); }
+        preset(p) => { root.affinity-preset(p); }
+        apply => { root.affinity-apply(); }
+        cancel => { root.dialog-close(); }
+    }
+    if root.dialog == 3 : SignalDialog {
+        title: root.dialog-title;
+        signals: root.signal-rows;
+        send(n) => { root.signal-send(n); }
+        cancel => { root.dialog-close(); }
+    }
+    if root.dialog == 4 : ErrorDialog {
+        title: root.dialog-title;
+        detail: root.err-detail;
+        hint: root.err-hint;
+        detailed: root.err-detailed;
+        rows: root.err-rows;
+        can-retry: root.err-can-retry;
+        retry => { root.err-retry(); }
+        copy => { root.err-copy(); }
+        cancel => { root.dialog-close(); }
+    }
+    if root.dialog == 5 : DetailsDialog {
+        title: root.dialog-title;
+        sections: root.det-sections;
+        section <=> root.det-section;
+        body-kind: root.det-kind;
+        columns: root.det-columns;
+        rows: root.det-rows;
+        muted-rows: root.det-muted;
+        col-widths: root.det-col-widths;
+        columns-width: root.det-columns-width;
+        placeholder: root.det-placeholder;
+        can-authenticate: root.det-can-auth;
+        searchable: root.det-searchable;
+        search-text <=> root.det-search;
+        section-selected(i) => { root.det-section-selected(i); }
+        search-edited(t) => { root.det-search-edited(t); }
+        copy-all => { root.det-copy-all(); }
+        copy-row(i) => { root.det-copy-row(i); }
+        authenticate => { root.det-authenticate(); }
+        column-resized(i, w) => { root.det-column-resized(i, w); }
+        debug-dump => { root.det-debug-dump(); }
+        cancel => { root.dialog-close(); }
+    }
+    if root.dialog == 6 : LogsDialog {
+        title: root.dialog-title;
+        text: root.logs-text;
+        copy => { root.logs-copy(); }
+        refresh => { root.logs-refresh(); }
+        cancel => { root.dialog-close(); }
+    }
+
+    if root.dialog == 7 : DetailsDialog {
+        property <float> property-width: 166;
+        title: root.dialog-title;
+        rows: root.container-fields;
+        col-widths: [self.property-width, 100];
+        columns-width: (self.property-width + 100) * 1px;
+        column-resized(i, w) => { self.property-width = clamp(w, 50, 600); }
+        copy-all => { root.container-copy(-1); }
+        copy-row(i) => { root.container-copy(i); }
+        cancel => { root.dialog-close(); }
+    }
+
+    // ---- message / confirmation modal ----
+    if root.modal-open : ModalDialog {
+        title: root.modal-title;
+        body: root.modal-body;
+        ok-text: root.modal-ok-text;
+        cancel-text: root.modal-cancel-text;
+        has-cancel: root.modal-has-cancel;
+        result(ok) => { root.modal-result(ok); }
+    }
+}

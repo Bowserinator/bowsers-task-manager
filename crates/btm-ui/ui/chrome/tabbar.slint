@@ -1,0 +1,55 @@
+import { Theme } from "../theme.slint";
+
+export component TabBar inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> current: 0;
+    callback selected(int);
+
+    // In dark mode the selected tab is the lighter one.
+    property <color> selected-bg: Theme.dark ? Theme.tab-bg : Theme.window-bg;
+    property <color> idle-bg: Theme.dark ? Theme.window-bg : Theme.tab-bg;
+
+    height: Theme.tabbar-height;
+    background: Theme.window-bg;
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+    HorizontalLayout {
+        padding-left: 4px;
+        alignment: start;
+        for label[i] in root.labels : Rectangle {
+            width: tab-text.preferred-width + 16px;
+            // The selected tab is raised and open at the bottom so it joins the page below.
+            tab := Rectangle {
+                y: i == root.current ? 1px : 4px;
+                height: parent.height - self.y;
+                background: i == root.current ? root.selected-bg : (t.has-hover ? Theme.hover : root.idle-bg);
+                border-width: 1px;
+                border-color: Theme.border;
+                tab-text := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: label;
+                    color: Theme.text;
+                    font-family: Theme.font-body;
+                    font-size: Theme.text-size;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                if i == root.current : Rectangle {
+                    x: 1px;
+                    width: parent.width - 2px;
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: root.selected-bg;
+                }
+            }
+            t := TouchArea {
+                clicked => { root.selected(i); }
+            }
+        }
+    }
+}

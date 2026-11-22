@@ -1,0 +1,78 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { JournalRow } from "../structs.slint";
+import { ScrollbarV } from "../widgets/controls.slint";
+import { CellBorders, TableRow, TextCell, TitleCell, WrapCell } from "../widgets/table.slint";
+
+export component SystemdPage inherits Rectangle {
+    in property <[JournalRow]> rows;
+    in property <int> selected-row;
+    callback row-selected(int);
+    callback row-context(int, length, length);
+    property <float> timestamp-width: 166;
+    property <float> level-width: 84;
+    property <float> source-width: 150;
+    property <float> pid-width: 64;
+    property <length> table-width: root.width - (bar.visible ? bar.width : 0px);
+    background: Theme.window-bg;
+
+    VerticalLayout {
+        Rectangle {
+            height: 28px;
+            background: Theme.header-bg;
+            HorizontalLayout {
+                width: root.table-width;
+                TitleCell { title: "Timestamp"; col-width: root.timestamp-width; resized(w) => { root.timestamp-width = w; } }
+                TitleCell { title: "Level"; col-width: root.level-width; resized(w) => { root.level-width = w; } }
+                TitleCell { title: "Source"; col-width: root.source-width; resized(w) => { root.source-width = w; } }
+                TitleCell { title: "Message"; col-width: 72; stretch: true; last: true; }
+                TitleCell {
+                    title: "PID";
+                    col-width: root.pid-width;
+                    resize-left: true;
+                    resized(w) => {
+                        root.pid-width = clamp(w, 40, max(40, root.table-width / 1px - root.timestamp-width - root.level-width - root.source-width - 72));
+                    }
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            list := ListView {
+                width: root.table-width;
+                height: parent.height;
+                vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+                horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                for row[i] in root.rows : TableRow {
+                    width: root.table-width;
+                    height: max(Theme.compact-row-height, message.preferred-height);
+                    row-background: row.priority <= 3 ? Theme.journal-error : row.priority == 4 ? Theme.journal-warning : row.priority <= 6 ? Theme.journal-info : transparent;
+                    selected: i == root.selected-row;
+                    clicked => { root.row-selected(i); }
+                    context-requested(x, y) => { root.row-context(i, x, y); }
+                    HorizontalLayout {
+                        TextCell { text: row.timestamp; col-width: root.timestamp-width; }
+                        TextCell { text: row.level; col-width: root.level-width; }
+                        TextCell { text: row.source; col-width: root.source-width; }
+                        message := WrapCell { text: row.message; col-width: 72; last: true; vertical-padding: 2px; }
+                        TextCell {
+                            text: row.pid;
+                            col-width: root.pid-width;
+                            alignment: right;
+                            Rectangle { x: 0px; width: 1px; background: Theme.border; }
+                        }
+                    }
+                    CellBorders { bottom: true; right: false; }
+                }
+            }
+            bar := ScrollbarV {
+                x: parent.width - self.width;
+                height: parent.height;
+                viewport-size: list.content-height;
+                visible-size: list.visible-height;
+                offset: -list.content-y;
+                scrolled(o) => { list.content-y = -o; }
+            }
+        }
+    }
+}

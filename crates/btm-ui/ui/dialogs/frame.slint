@@ -1,0 +1,57 @@
+import { Theme } from "../theme.slint";
+import { HeaderText } from "../widgets/text.slint";
+
+// Shared dialog host: dims the window, traps focus, Esc = cancel, Enter = accept. Content goes inside.
+// `dialog-height` 0 fits the content; otherwise the dialog has a fixed height (for lists and tables).
+export component DialogFrame inherits Rectangle {
+    in property <string> title;
+    in property <length> dialog-width: 440px;
+    in property <length> dialog-height: 0px;
+    in property <bool> enter-accepts: true;
+    callback cancel();
+    callback accept();
+    // Any key other than Esc / Enter.
+    callback key-typed(string);
+
+    background: Theme.scrim;
+
+    // Swallow all pointer input behind the dialog.
+    TouchArea { }
+
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.cancel();
+                return EventResult.accept;
+            }
+            if (e.text == Key.Return && root.enter-accepts) {
+                root.accept();
+                return EventResult.accept;
+            }
+            root.key-typed(e.text);
+            return EventResult.accept;
+        }
+    }
+
+    Rectangle {
+        width: min(root.dialog-width, parent.width - 40px);
+        height: root.dialog-height > 0px ? min(root.dialog-height, parent.height - 40px) : lay.preferred-height;
+        background: Theme.window-bg;
+        border-width: 1px;
+        border-color: Theme.accent;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #00000060;
+
+        lay := VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            HeaderText {
+                text: root.title;
+                font-size: 14px;
+                overflow: elide;
+            }
+            @children
+        }
+    }
+}

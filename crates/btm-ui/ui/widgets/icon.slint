@@ -1,0 +1,48 @@
+import { Theme } from "../theme.slint";
+import { AppIconData } from "../structs.slint";
+
+export component Icon inherits Image {
+    in property <string> name: "check";
+    in property <color> tint: Theme.text;
+    width: 14px;
+    height: 14px;
+    colorize: root.tint;
+    image-fit: contain;
+    source: root.name == "check" ? @image-url("../../assets/icons/check.svg")
+        : root.name == "chevron-right" ? @image-url("../../assets/icons/chevron-right.svg")
+        : root.name == "chevron-down" ? @image-url("../../assets/icons/chevron-down.svg")
+        : root.name == "chevron-up" ? @image-url("../../assets/icons/chevron-up.svg")
+        : root.name == "caret-up" ? @image-url("../../assets/icons/caret-up.svg")
+        : root.name == "caret-down" ? @image-url("../../assets/icons/caret-down.svg")
+        : root.name == "close" ? @image-url("../../assets/icons/close.svg")
+        : root.name == "arrow-right" ? @image-url("../../assets/icons/arrow-right.svg")
+        : root.name == "shield" ? @image-url("../../assets/icons/shield.svg")
+        : root.name == "gear" ? @image-url("../../assets/icons/gear.svg")
+        : root.name == "search" ? @image-url("../../assets/icons/search.svg")
+        : root.name == "tray" ? @image-url("../../assets/icons/tray.svg")
+        : @image-url("../../assets/icons/radio.svg");
+}
+
+// Application icon: the picture when one was found, otherwise a coloured tile with a letter.
+export component AppIcon inherits Rectangle {
+    in property <AppIconData> data;
+    width: 16px;
+    height: 16px;
+    border-radius: 2px;
+    background: root.data.has-image ? transparent : Theme.tint(root.data.tint);
+    if root.data.has-image : Image {
+        source: root.data.image;
+        width: parent.width;
+        height: parent.height;
+        image-fit: contain;
+    }
+    if !root.data.has-image : Text {
+        text: root.data.letter;
+        color: white;
+        font-family: Theme.font-header;
+        font-weight: Theme.font-header-weight;
+        font-size: 10px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

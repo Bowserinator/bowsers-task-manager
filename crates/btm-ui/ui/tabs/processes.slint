@@ -1,0 +1,248 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ProcRow, ColumnInfo } from "../structs.slint";
+import { BodyText, CaptionText } from "../widgets/text.slint";
+import { AppIcon, Icon } from "../widgets/icon.slint";
+import { ScrollbarH, ScrollbarV } from "../widgets/controls.slint";
+import { CellBorders, ResizeHandle, TableMetrics, TableRow } from "../widgets/table.slint";
+
+component HeaderCell inherits Rectangle {
+    in property <ColumnInfo> col-info;
+    callback clicked();
+    callback context-requested(length, length);
+    callback resized(float);
+
+    background: touch.has-hover && root.col-info.sortable ? Theme.hover : Theme.header-bg;
+    horizontal-stretch: root.col-info.stretch ? 1 : 0;
+    min-width: root.col-info.width * 1px;
+    max-width: root.col-info.stretch ? 100000px : root.col-info.width * 1px;
+
+    touch := TouchArea {
+        clicked => {
+            if (root.col-info.sortable) {
+                root.clicked();
+            }
+        }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                root.context-requested(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    VerticalLayout {
+        padding-left: root.col-info.is-name ? 46px : TableMetrics.cell-padding;
+        padding-right: TableMetrics.cell-padding;
+        padding-top: 2px;
+        padding-bottom: 4px;
+        spacing: 0px;
+        Rectangle {
+            height: 10px;
+            if root.col-info.sort != 0 : Icon {
+                name: root.col-info.sort == 1 ? "caret-down" : "caret-up";
+                width: 9px;
+                height: 9px;
+                x: root.col-info.right ? parent.width - 9px : 0px;
+                tint: Theme.text-secondary;
+            }
+        }
+        BodyText {
+            text: root.col-info.aggregate;
+            color: Theme.text;
+            font-size: 17px;
+            horizontal-alignment: root.col-info.right ? right : left;
+            overflow: elide;
+        }
+        Rectangle { height: 2px; }
+        BodyText {
+            text: root.col-info.title;
+            color: Theme.text-secondary;
+            horizontal-alignment: root.col-info.right ? right : left;
+            overflow: elide;
+        }
+    }
+    ResizeHandle {
+        x: parent.width - 4px;
+        width: 5px;
+        value: root.col-info.width;
+        resized(w) => { root.resized(w); }
+    }
+    CellBorders { bottom: true; }
+}
+
+component ProcRowView inherits TableRow {
+    in property <ProcRow> proc-row;
+    in property <[ColumnInfo]> columns;
+    callback toggled();
+
+    selected: root.proc-row.selected;
+
+    HorizontalLayout {
+        for col[ci] in root.columns : Rectangle {
+            horizontal-stretch: col.stretch ? 1 : 0;
+            min-width: col.width * 1px;
+            max-width: col.stretch ? 100000px : col.width * 1px;
+            background: root.hovered && !root.proc-row.selected ? Theme.hover
+                : !col.is-name && !root.proc-row.selected ? Theme.heat(root.proc-row.bands[ci])
+                : transparent;
+            clip: true;
+            if col.is-name : HorizontalLayout {
+                padding-left: TableMetrics.cell-padding + root.proc-row.depth * 16px;
+                spacing: 4px;
+                Rectangle {
+                    width: 14px;
+                    if root.proc-row.has-children : Icon {
+                        name: root.proc-row.expanded ? "chevron-down" : "chevron-right";
+                        width: 10px;
+                        height: 10px;
+                    }
+                    if root.proc-row.has-children : TouchArea {
+                        clicked => { root.toggled(); }
+                    }
+                }
+                if root.proc-row.kind == 0 : Rectangle {
+                    width: TableMetrics.icon-size;
+                    AppIcon {
+                        data: root.proc-row.icon;
+                    }
+                }
+                if root.proc-row.kind == 0 : BodyText {
+                    text: root.proc-row.name;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+                if root.proc-row.kind == 1 : BodyText {
+                    text: root.proc-row.name;
+                    color: Theme.accent-text;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+            }
+            if !col.is-name : BodyText {
+                x: TableMetrics.cell-padding;
+                width: parent.width - 2 * TableMetrics.cell-padding;
+                height: parent.height;
+                text: root.proc-row.cells[ci];
+                horizontal-alignment: col.right ? right : left;
+                overflow: elide;
+                color: Theme.text;
+            }
+            CellBorders { }
+        }
+    }
+}
+
+export component ProcessesPage inherits Rectangle {
+    in property <[ColumnInfo]> columns;
+    in property <[ProcRow]> rows;
+    // Total width of the columns; the table scrolls sideways when the page is narrower.
+    in property <length> columns-width;
+    in property <int> reveal-row: -1;
+    in property <int> reveal-nonce: 0;
+    callback header-clicked(string);
+    callback header-context(string, length, length);
+    callback column-resized(string, float);
+    callback row-clicked(string, bool, bool);
+    callback row-double-clicked(string);
+    callback row-toggled(string);
+    callback row-context(string, length, length);
+    // First visible row index and number of rows that fit.
+    callback viewport-changed(int, int);
+
+    background: Theme.window-bg;
+
+    VerticalLayout {
+        Rectangle {
+            vertical-stretch: 1;
+            // Fills the corner above the vertical scrollbar.
+            Rectangle {
+                y: 0px;
+                height: Theme.header-height;
+                background: Theme.header-bg;
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.border;
+                }
+            }
+            // The header scrolls sideways inside the same viewport as the rows, so the two cannot drift apart.
+            hscroll := Flickable {
+                // Only the scrollbar and the wheel scroll sideways; a drag on a column border must not.
+                interactive: false;
+                width: parent.width - (bar.visible ? bar.width : 0px);
+                height: parent.height;
+                content-width: max(self.width, root.columns-width);
+                VerticalLayout {
+                    width: hscroll.content-width;
+                    height: hscroll.height;
+                    Rectangle {
+                        height: Theme.header-height;
+                        background: Theme.header-bg;
+                        clip: true;
+                        HorizontalLayout {
+                            for col in root.columns : HeaderCell {
+                                col-info: col;
+                                clicked => { root.header-clicked(col.id); }
+                                context-requested(x, y) => { root.header-context(col.id, x, y); }
+                                resized(w) => { root.column-resized(col.id, w); }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        list := ListView {
+                            width: parent.width;
+                            height: parent.height;
+                            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+                            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                            for row in root.rows : ProcRowView {
+                                proc-row: row;
+                                columns: root.columns;
+                                clicked => { root.row-clicked(row.key, self.ctrl-held, self.shift-held); }
+                                double-clicked => { root.row-double-clicked(row.key); }
+                                toggled => { root.row-toggled(row.key); }
+                                context-requested(x, y) => { root.row-context(row.key, x, y); }
+                            }
+                            changed content-y => {
+                                root.viewport-changed(Math.max(0, Math.floor(-self.content-y / Theme.row-height)), Math.ceil(self.visible-height / Theme.row-height));
+                            }
+                            changed visible-height => {
+                                root.viewport-changed(Math.max(0, Math.floor(-self.content-y / Theme.row-height)), Math.ceil(self.visible-height / Theme.row-height));
+                            }
+                        }
+                    }
+                }
+            }
+            bar := ScrollbarV {
+                x: parent.width - self.width;
+                y: Theme.header-height;
+                height: parent.height - Theme.header-height;
+                viewport-size: list.content-height;
+                visible-size: list.visible-height;
+                offset: -list.content-y;
+                scrolled(o) => { list.content-y = -o; }
+            }
+            hbar := ScrollbarH {
+                y: parent.height - self.height;
+                width: parent.width - (bar.visible ? bar.width : 0px);
+                viewport-size: hscroll.content-width;
+                visible-size: hscroll.width;
+                offset: -hscroll.content-x;
+                scrolled(o) => { hscroll.content-x = -o; }
+            }
+        }
+    }
+
+    changed columns-width => {
+        hscroll.content-x = Math.min(0px, Math.max(hscroll.content-x, hscroll.width - hscroll.content-width));
+    }
+
+    changed reveal-nonce => {
+        if (root.reveal-row >= 0) {
+            if (root.reveal-row * Theme.row-height < -list.content-y) {
+                list.content-y = -root.reveal-row * Theme.row-height;
+            } else if ((root.reveal-row + 1) * Theme.row-height > -list.content-y + list.visible-height) {
+                list.content-y = -((root.reveal-row + 1) * Theme.row-height - list.visible-height);
+            }
+        }
+    }
+}

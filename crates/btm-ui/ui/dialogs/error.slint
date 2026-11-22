@@ -1,0 +1,116 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ErrRow } from "../structs.slint";
+import { DialogFrame } from "frame.slint";
+import { BodyText, CaptionText, MonoText } from "../widgets/text.slint";
+import { Button, ScrollbarV } from "../widgets/controls.slint";
+
+// Driven entirely by an `ActionError` (or a list of per-process results for tree operations).
+export component ErrorDialog inherits DialogFrame {
+    in property <string> detail;
+    in property <string> hint;
+    in property <[ErrRow]> rows;
+    in property <bool> can-retry: false;
+    // Lists each row as a bold name above its wrapped error.
+    in property <bool> detailed: false;
+    callback retry();
+    callback copy();
+
+    dialog-width: 520px;
+    dialog-height: root.rows.length > 0 ? 400px : 0px;
+    accept => { root.cancel(); }
+
+    MonoText {
+        text: root.detail;
+        wrap: word-wrap;
+        font-size: 11px;
+    }
+    if root.hint != "" : BodyText {
+        text: root.hint;
+        wrap: word-wrap;
+        vertical-alignment: top;
+    }
+    if root.rows.length > 0 && root.detailed : Rectangle {
+        vertical-stretch: 1;
+        flick := Flickable {
+            // The scrollbar's space is always reserved so the wrapped text never depends on whether it is shown.
+            width: parent.width - Theme.scrollbar-width;
+            height: parent.height;
+            content-height: items.preferred-height;
+            items := VerticalLayout {
+                width: flick.width - 8px;
+                spacing: 14px;
+                for r in root.rows : VerticalLayout {
+                    spacing: 3px;
+                    BodyText {
+                        text: r.pid;
+                        font-family: Theme.font-header;
+                        font-weight: Theme.font-header-weight;
+                        wrap: word-wrap;
+                        vertical-alignment: top;
+                    }
+                    BodyText {
+                        text: r.text;
+                        wrap: word-wrap;
+                        vertical-alignment: top;
+                        color: Theme.error;
+                        font-size: 11px;
+                    }
+                }
+            }
+        }
+        dbar := ScrollbarV {
+            x: parent.width - self.width;
+            height: parent.height;
+            viewport-size: flick.content-height;
+            visible-size: flick.height;
+            offset: -flick.content-y;
+            scrolled(o) => { flick.content-y = -o; }
+        }
+    }
+    if root.rows.length > 0 && !root.detailed : Rectangle {
+        vertical-stretch: 1;
+        list := ListView {
+            width: parent.width - (bar.visible ? bar.width : 0px);
+            height: parent.height;
+            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            for r in root.rows : Rectangle {
+                height: Theme.row-height;
+                background: r.failed ? Theme.error.with-alpha(0.15) : transparent;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    spacing: 8px;
+                    BodyText { text: r.pid; width: 60px; }
+                    BodyText { text: r.text; horizontal-stretch: 1; overflow: elide; color: r.failed ? Theme.error : Theme.text; }
+                }
+            }
+        }
+        bar := ScrollbarV {
+            x: parent.width - self.width;
+            height: parent.height;
+            viewport-size: list.content-height;
+            visible-size: list.visible-height;
+            offset: -list.content-y;
+            scrolled(o) => { list.content-y = -o; }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 8px;
+        if root.can-retry : Button {
+            text: "Retry as administrator";
+            min-width: 160px;
+            clicked => { root.retry(); }
+        }
+        Button {
+            text: "Copy details";
+            clicked => { root.copy(); }
+        }
+        Button {
+            text: "OK";
+            primary: true;
+            clicked => { root.cancel(); }
+        }
+    }
+}

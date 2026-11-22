@@ -1,0 +1,31 @@
+import { Theme } from "../theme.slint";
+
+export component BodyText inherits Text {
+    color: Theme.text;
+    font-family: Theme.font-body;
+    font-size: Theme.text-size;
+    vertical-alignment: center;
+}
+export component HeaderText inherits Text {
+    color: Theme.text;
+    font-family: Theme.font-header;
+    font-weight: Theme.font-header-weight;
+    font-size: Theme.header-size;
+    vertical-alignment: center;
+}
+export component CaptionText inherits Text {
+    color: Theme.text-secondary;
+    font-family: Theme.font-body;
+    font-size: Theme.caption-size;
+    vertical-alignment: center;
+}
+export component BigNumber inherits Text {
+    color: Theme.text;
+    font-family: Theme.font-body;
+    font-size: Theme.big-number-size;
+}
+export component MonoText inherits Text {
+    color: Theme.text;
+    font-family: Theme.font-mono;
+    font-size: Theme.text-size;
+}

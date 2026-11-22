@@ -1,0 +1,108 @@
+import { Theme } from "../theme.slint";
+import { Icon } from "../widgets/icon.slint";
+import { CaptionText } from "../widgets/text.slint";
+
+// Full-width filter bar. Collapses to nothing while closed.
+export component SearchBar inherits Rectangle {
+    in property <bool> open: false;
+    in property <string> placeholder;
+    // Short result summary shown at the right, such as the number of matches.
+    in property <string> status;
+    in-out property <string> text;
+    callback edited(string);
+    callback accepted();
+    callback closed();
+    // Focus should return to the content the bar filters.
+    callback leave();
+    // A key meant for the filtered content (selection movement, Escape) was pressed in the field.
+    callback navigate(KeyEvent);
+
+    public function focus-field() {
+        ti.focus();
+    }
+    public function select-text() {
+        ti.select-all();
+    }
+
+    height: root.open ? 32px : 0px;
+    visible: root.open;
+    clip: true;
+    background: Theme.header-bg;
+
+    Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.border;
+    }
+    Rectangle {
+        y: parent.height - 2px;
+        height: 2px;
+        background: ti.has-focus ? Theme.accent : transparent;
+    }
+    FocusScope {
+        capture-key-pressed(e) => {
+            if (e.text == Key.Escape || e.text == Key.UpArrow || e.text == Key.DownArrow || e.text == Key.PageUp || e.text == Key.PageDown) {
+                root.navigate(e);
+                return accept;
+            }
+            if ((e.text == Key.Tab || e.text == Key.Backtab) && !e.modifiers.control) {
+                root.leave();
+                return accept;
+            }
+            return reject;
+        }
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 6px;
+            padding-top: 1px;
+            padding-bottom: 2px;
+            spacing: 8px;
+            Rectangle {
+                width: 14px;
+                Icon {
+                    name: "search";
+                    width: 14px;
+                    height: 14px;
+                    tint: Theme.text-secondary;
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                ti := TextInput {
+                    width: parent.width;
+                    height: parent.height;
+                    text <=> root.text;
+                    color: Theme.text;
+                    font-family: Theme.font-body;
+                    font-size: Theme.text-size;
+                    vertical-alignment: center;
+                    single-line: true;
+                    edited => { root.edited(self.text); }
+                    accepted => { root.accepted(); }
+                }
+                if root.text == "" : CaptionText {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.placeholder;
+                    color: Theme.text-disabled;
+                }
+            }
+            if root.status != "" : CaptionText {
+                text: root.status;
+            }
+            Rectangle {
+                width: 22px;
+                background: close-touch.has-hover ? Theme.hover : transparent;
+                Icon {
+                    name: "close";
+                    width: 10px;
+                    height: 10px;
+                    tint: Theme.text-secondary;
+                }
+                close-touch := TouchArea {
+                    clicked => { root.closed(); }
+                }
+            }
+        }
+    }
+}

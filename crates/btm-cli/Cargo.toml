@@ -1,0 +1,15 @@
+[package]
+name = "btm-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "btm-cli"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+btm-core.workspace = true
+btm-platform.workspace = true
+btm-platform-fake.workspace = true

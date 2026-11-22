@@ -1,0 +1,195 @@
+export struct SunSlice { commands: string, tint: int, fade: float, alpha: float }
+export struct DiskMountRow { path: string, source: string, fs-type: string }
+
+// kind: 0 action, 1 checkable, 2 radio, 3 submenu, 4 separator
+export struct MenuEntry {
+    id: string,
+    label: string,
+    shortcut: string,
+    kind: int,
+    checked: bool,
+    enabled: bool,
+    tooltip: string,
+}
+
+// Application icon: the picture when one was found, otherwise a letter on a coloured tile.
+export struct AppIconData {
+    letter: string,
+    tint: int,
+    image: image,
+    has-image: bool,
+}
+
+export struct JournalRow {
+    timestamp: string,
+    priority: int,
+    level: string,
+    source: string,
+    message: string,
+    pid: string,
+}
+
+// ---- Processes ----
+// kind: 0 process, 1 group header. `cells` and `bands` are aligned with the visible columns.
+export struct ProcRow {
+    kind: int,
+    key: string,
+    depth: int,
+    has-children: bool,
+    expanded: bool,
+    selected: bool,
+    name: string,
+    icon: AppIconData,
+    cells: [string],
+    bands: [int],
+}
+
+export struct ColumnInfo {
+    id: string,
+    title: string,
+    aggregate: string,
+    width: float,
+    right: bool,
+    // 0 none, 1 ascending, 2 descending
+    sort: int,
+    is-name: bool,
+    // Takes the space left over by the other columns.
+    stretch: bool,
+    sortable: bool,
+}
+
+// ---- Performance ----
+export struct GraphSeries {
+    line: string,
+    fill: string,
+    tint: int,
+    line-opacity: float,
+    fill-opacity: float,
+}
+
+export struct LegendItem {
+    label: string,
+    value: string,
+    extra: string,
+    tint: int,
+}
+
+export struct PerfGraph {
+    id: int,
+    title: string,
+    max-label: string,
+    min-label: string,
+    span: string,
+    series: [GraphSeries],
+    legend: [LegendItem],
+}
+
+export struct TickMark {
+    x: float,
+}
+
+export struct CoreTile {
+    badge: string,
+    tint: int,
+    value: string,
+    // Share of the processor in use, 0 to 1.
+    usage: float,
+    series: [GraphSeries],
+}
+
+export struct TileSection {
+    title: string,
+    // Show the tiles as a grid of squares shaded by usage instead of graphs.
+    heat: bool,
+    tiles: [CoreTile],
+}
+
+export struct StatItem {
+    label: string,
+    value: string,
+    tint: int,
+    // Widest text the value is expected to show; reserves the section's width.
+    sample: string,
+    // Draw a box in `tint` before the label, so the row can be matched to a graph line.
+    marker: bool,
+}
+
+export struct BarSeg {
+    label: string,
+    value: string,
+    frac: float,
+    tint: int,
+}
+
+export struct SidebarItem {
+    id: string,
+    title: string,
+    subtitle: string,
+    summary: string,
+    tint: int,
+    selected: bool,
+    series: [GraphSeries],
+}
+
+// ---- Startup / Services ----
+export struct StartupRow {
+    key: string,
+    name: string,
+    source: string,
+    status: string,
+    command: string,
+    icon: AppIconData,
+    selected: bool,
+    enabled: bool,
+}
+
+// tint: 0 running, 1 stopped, 2 failed, 3 activating
+export struct ServiceRow {
+    key: string,
+    name: string,
+    pid: string,
+    description: string,
+    status: string,
+    startup: string,
+    group: string,
+    tint: int,
+    selected: bool,
+}
+
+// ---- Sysinfo ----
+export struct LogoSeg {
+    text: string,
+    row: int,
+    col: int,
+    color: color,
+    // Drawn in the theme's text color instead of `color`.
+    themed: bool,
+}
+
+export struct SysLine {
+    label: string,
+    value: string,
+}
+
+// ---- Dialogs ----
+export struct AffinityCpu {
+    index: int,
+    label: string,
+    badge: string,
+    tint: int,
+    checked: bool,
+}
+
+export struct SignalRow {
+    number: int,
+    name: string,
+    desc: string,
+}
+
+export struct ErrRow {
+    pid: string,
+    text: string,
+    failed: bool,
+}
+
+export struct ContainerLine { cells: [string], group: bool, expanded: bool, selected: bool, bands: [int], status-tint: int, memory-tip: string }

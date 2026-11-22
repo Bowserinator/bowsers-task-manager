@@ -1,0 +1,41 @@
+import { Theme } from "../theme.slint";
+import { BodyText } from "text.slint";
+
+// A bordered message card that wraps its text to the width it is given; red when it reports a failure.
+export component NoticeBox inherits Rectangle {
+    in property <string> text;
+    in property <bool> error: true;
+
+    preferred-height: label.preferred-height + 24px;
+    background: root.error ? Theme.notice-error-bg : Theme.panel-bg;
+    border-width: 1px;
+    border-color: root.error ? Theme.notice-error-border : Theme.border;
+    border-radius: 4px;
+
+    label := BodyText {
+        x: 14px;
+        y: 12px;
+        width: parent.width - 28px;
+        text: root.text;
+        color: root.error ? Theme.notice-error-text : Theme.text-secondary;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        vertical-alignment: top;
+    }
+}
+
+// A notice centered in the free space of its parent.
+export component NoticePanel inherits Rectangle {
+    in property <string> text;
+    in property <bool> error: true;
+
+    NoticeBox {
+        width: min(root.width - 48px, 560px);
+        height: min(self.preferred-height, root.height - 32px);
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        text: root.text;
+        error: root.error;
+        clip: true;
+    }
+}

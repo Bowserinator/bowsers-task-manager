@@ -1,0 +1,66 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/btm-core",
+    "crates/btm-platform",
+    "crates/btm-containers",
+    "crates/btm-platform-fake",
+    "crates/btm-platform-linux",
+    "crates/btm-store",
+    "crates/btm-ipc",
+    "crates/btm-helper",
+    "crates/btm-cli",
+    "crates/btm-ui",
+    "xtask",
+]
+default-members = [
+    "crates/btm-core",
+    "crates/btm-platform",
+    "crates/btm-platform-fake",
+    "crates/btm-platform-linux",
+    "crates/btm-store",
+    "crates/btm-ipc",
+    "crates/btm-helper",
+    "crates/btm-cli",
+    "crates/btm-ui",
+]
+
+[workspace.package]
+rust-version = "1.86"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+arc-swap = "1"
+libc = "0.2"
+hyfetch = "2.1"
+diskuse-core = "~0.2"
+crossbeam-channel = "0.5"
+rusqlite = { version = "0.32", features = ["bundled"] }
+slint = { version = "1.17", default-features = false, features = ["std", "backend-winit", "renderer-skia", "compat-1-2"] }
+slint-build = "1.17"
+tempfile = "3"
+tracing = "0.1"
+percent-encoding = "2"
+thiserror = "2"
+clap = { version = "~4.5.53", features = ["derive"] }
+
+btm-core = { path = "crates/btm-core" }
+btm-platform = { path = "crates/btm-platform" }
+btm-platform-fake = { path = "crates/btm-platform-fake" }
+btm-platform-linux = { path = "crates/btm-platform-linux" }
+btm-store = { path = "crates/btm-store" }
+btm-ipc = { path = "crates/btm-ipc" }
+
+[profile.release]
+opt-level = 3
+debug = false
+debug-assertions = false
+overflow-checks = false
+incremental = false
+lto = "thin"
+codegen-units = 4
+strip = true

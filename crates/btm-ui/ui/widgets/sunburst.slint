@@ -1,0 +1,93 @@
+import { Theme } from "../theme.slint";
+import { SunSlice } from "../structs.slint";
+import { PlotMetrics } from "graph.slint";
+import { CaptionText, HeaderText, BodyText } from "text.slint";
+export component Sunburst inherits Rectangle {
+    in property <[SunSlice]> slices;
+    in property <[SunSlice]> lit;
+    in property <float> dim;
+    in property <length> hole: 80px;
+    in property <string> dimmer-path;
+    in property <string> center-path;
+    in property <string> center-path-short: root.center-path;
+    in property <string> center-path-minimal: root.center-path-short;
+    in property <string> center-size;
+    in property <string> center-percent;
+    in property <bool> over-folder;
+    callback moved(length,length);
+    callback left();
+    callback pressed(length,length);
+    property <float> dim-alpha: root.dim;
+    animate dim-alpha { duration: 140ms; easing: ease-out; }
+    pure function slice-color(s: SunSlice) -> color {
+        let base = Theme.tint(s.tint == 10 ? 11 : s.tint).to-hsv();
+        let tint = Theme.dark
+            ? hsv(base.hue * 1deg, min(1, base.saturation * 1.12), base.value)
+            : hsv(base.hue * 1deg, base.saturation * 0.34, 0.96 + 0.04 * base.value);
+        return tint.mix(Theme.window-bg, 1 - s.fade).with-alpha(s.alpha);
+    }
+    plot := Rectangle {
+        width: min(root.width,root.height); height: self.width;
+        x: (root.width - self.width)/2; y: (root.height - self.height)/2;
+        init => { PlotMetrics.resized("diskmap", self.width,self.height); }
+        changed width => { PlotMetrics.resized("diskmap", self.width,self.height); }
+        for s in root.slices : Path {
+            width: parent.width; height: parent.height;
+            viewbox-width: self.width/1px; viewbox-height: self.height/1px;
+            commands: s.commands;
+            fill: root.slice-color(s);
+        }
+        Path {
+            width: parent.width; height: parent.height;
+            viewbox-width: self.width/1px; viewbox-height: self.height/1px;
+            commands: root.dimmer-path; fill: Theme.window-bg.with-alpha(root.dim-alpha);
+        }
+        for s in root.lit : Path {
+            width: parent.width; height: parent.height;
+            viewbox-width: self.width/1px; viewbox-height: self.height/1px;
+            commands: s.commands;
+            fill: root.slice-color(s);
+        }
+        hub := Rectangle {
+            width: root.hole*2; height: self.width;
+            property <length> label-width: max(0px, self.width - 20px);
+            property <length> path-font-size: Theme.caption-size * 1.4;
+            property <length> path-height: three-lines.preferred-height + size-label.preferred-height + share-label.preferred-height + 14px <= self.height
+                ? three-lines.preferred-height : two-lines.preferred-height;
+            x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+            border-radius: self.width/2; background: Theme.window-bg;
+            border-width: 1px; border-color: Theme.border;
+            full := CaptionText { visible: false; width: hub.label-width; font-size: hub.path-font-size; text: root.center-path; wrap: word-wrap; }
+            short := CaptionText { visible: false; width: hub.label-width; font-size: hub.path-font-size; text: root.center-path-short; wrap: word-wrap; }
+            three-lines := CaptionText { visible: false; font-size: hub.path-font-size; text: "X\nX\nX"; }
+            two-lines := CaptionText { visible: false; font-size: hub.path-font-size; text: "X\nX"; }
+            VerticalLayout {
+                width: hub.label-width;
+                alignment: center;
+                CaptionText {
+                    font-size: hub.path-font-size;
+                    font-family: Theme.font-header;
+                    font-weight: Theme.font-semilight-weight;
+                    text: full.preferred-height <= hub.path-height ? full.text
+                        : short.preferred-height <= hub.path-height ? short.text : root.center-path-minimal;
+                    wrap: word-wrap;
+                    overflow: elide;
+                    max-height: hub.path-height;
+                    horizontal-alignment: center;
+                }
+                Rectangle { height: 4px; }
+                size-label := HeaderText { text: root.center-size; font-family: Theme.font-body; font-weight: 400; font-size: Theme.header-size * 1.575; horizontal-alignment: center; }
+                Rectangle { height: 2px; }
+                share-label := BodyText { text: root.center-percent; horizontal-alignment: center; color: Theme.text-secondary; }
+            }
+        }
+        touch := TouchArea {
+            mouse-cursor: root.over-folder ? pointer : default;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.move) { root.moved(self.mouse-x,self.mouse-y); }
+            }
+            changed has-hover => { if (!self.has-hover) { root.left(); } }
+            clicked => { root.pressed(self.mouse-x,self.mouse-y); }
+        }
+    }
+}

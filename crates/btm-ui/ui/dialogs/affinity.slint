@@ -1,0 +1,80 @@
+import { Theme } from "../theme.slint";
+import { AffinityCpu } from "../structs.slint";
+import { DialogFrame } from "frame.slint";
+import { BodyText, CaptionText } from "../widgets/text.slint";
+import { Button, Badge } from "../widgets/controls.slint";
+
+// Per-logical-CPU grid. Selection state lives in Rust so the "at least one CPU" rule is enforced there.
+export component AffinityDialog inherits DialogFrame {
+    in property <[AffinityCpu]> cpus;
+    in property <int> selected-count: 0;
+    in property <bool> has-classes: false;
+    callback toggled(int);
+    // 0 all, 1 performance cores only, 2 efficiency cores only, 3 none
+    callback preset(int);
+    callback apply();
+
+    dialog-width: 560px;
+    accept => {
+        if (root.selected-count > 0) {
+            root.apply();
+        }
+    }
+
+    CaptionText {
+        text: "Select the logical processors this process may run on.";
+    }
+    VerticalLayout {
+        spacing: 4px;
+        for r in Math.ceil(root.cpus.length / 8) : HorizontalLayout {
+            spacing: 4px;
+            height: 28px;
+            for k in 8 : Rectangle {
+                if r * 8 + k < root.cpus.length : Rectangle {
+                    background: root.cpus[r * 8 + k].checked ? Theme.accent.with-alpha(0.25) : Theme.field-bg;
+                    border-width: 1px;
+                    border-color: root.cpus[r * 8 + k].checked ? Theme.accent : Theme.button-border;
+                    BodyText {
+                        x: 6px;
+                        text: root.cpus[r * 8 + k].label;
+                        color: root.cpus[r * 8 + k].checked ? Theme.text : Theme.text-secondary;
+                    }
+                    if root.cpus[r * 8 + k].badge != "" : Badge {
+                        x: parent.width - self.width - 3px;
+                        y: (parent.height - self.height) / 2;
+                        letter: root.cpus[r * 8 + k].badge;
+                        tint: Theme.tint(root.cpus[r * 8 + k].tint);
+                    }
+                    TouchArea {
+                        clicked => { root.toggled(root.cpus[r * 8 + k].index); }
+                    }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Button { text: "All"; clicked => { root.preset(0); } }
+        Button { text: "P-cores only"; enabled: root.has-classes; clicked => { root.preset(1); } }
+        Button { text: "E-cores only"; enabled: root.has-classes; clicked => { root.preset(2); } }
+        Button { text: "None"; clicked => { root.preset(3); } }
+    }
+    CaptionText {
+        text: root.selected-count == 0 ? "Select at least one processor" : "\{root.selected-count} selected";
+        color: root.selected-count == 0 ? Theme.error : Theme.text-secondary;
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 8px;
+        Button {
+            text: "OK";
+            primary: true;
+            enabled: root.selected-count > 0;
+            clicked => { root.apply(); }
+        }
+        Button {
+            text: "Cancel";
+            clicked => { root.cancel(); }
+        }
+    }
+}

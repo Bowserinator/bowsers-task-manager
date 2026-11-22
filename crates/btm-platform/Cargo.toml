@@ -1,0 +1,20 @@
+[package]
+name = "btm-platform"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+default = ["containers"]
+containers = ["dep:btm-containers"]
+systemd-journal = ["btm-platform-linux/systemd-journal"]
+
+[dependencies]
+btm-containers = { path = "../btm-containers", optional = true }
+thiserror.workspace = true
+btm-core.workspace = true
+btm-platform-fake.workspace = true
+btm-platform-linux.workspace = true
+arc-swap.workspace = true
+crossbeam-channel.workspace = true
+libc.workspace = true

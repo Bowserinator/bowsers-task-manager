@@ -1,0 +1,91 @@
+import { Theme } from "../theme.slint";
+import { DialogFrame } from "frame.slint";
+import { BodyText, CaptionText } from "../widgets/text.slint";
+import { Button, Slider, Radio, Checkbox, ComboBox, SpinBox } from "../widgets/controls.slint";
+
+// Nice value (-20..19) with Windows-style presets and an optional I/O priority.
+export component NiceDialog inherits DialogFrame {
+    in property <int> initial: 0;
+    // Arguments: nice, set I/O priority, I/O class index (0 best effort, 1 idle, 2 real-time), level 0..7
+    callback apply(int, bool, int, int);
+
+    in-out property <float> nice-value: root.initial;
+    in-out property <bool> io-on: false;
+    in-out property <int> io-class: 0;
+    in-out property <int> io-level: 4;
+    property <[string]> preset-names: ["Realtime-ish", "High", "Above normal", "Normal", "Below normal", "Low"];
+    property <[int]> preset-values: [-20, -10, -5, 0, 5, 15];
+
+    dialog-width: 460px;
+    accept => { root.apply(Math.round(root.nice-value), root.io-on, root.io-class, root.io-level); }
+
+    HorizontalLayout {
+        spacing: 12px;
+        BodyText {
+            text: "Nice value";
+            width: 80px;
+        }
+        Slider {
+            horizontal-stretch: 1;
+            minimum: -20;
+            maximum: 19;
+            value <=> root.nice-value;
+        }
+        BodyText {
+            text: "\{Math.round(root.nice-value)}";
+            width: 30px;
+            horizontal-alignment: right;
+        }
+    }
+    CaptionText {
+        text: "Lower values run first. Values below 0 need administrator rights.";
+        wrap: word-wrap;
+    }
+    VerticalLayout {
+        spacing: 4px;
+        for name[i] in root.preset-names : Radio {
+            text: "\{name} (\{root.preset-values[i]})";
+            selected: Math.round(root.nice-value) == root.preset-values[i];
+            clicked => { root.nice-value = root.preset-values[i]; }
+        }
+    }
+    Checkbox {
+        text: "Also set I/O priority";
+        checked <=> root.io-on;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        BodyText {
+            text: "I/O class";
+            width: 80px;
+            color: root.io-on ? Theme.text : Theme.text-disabled;
+        }
+        ComboBox {
+            model: ["Best effort", "Idle", "Real-time"];
+            current <=> root.io-class;
+            enabled: root.io-on;
+        }
+        BodyText {
+            text: "Level";
+            color: root.io-on ? Theme.text : Theme.text-disabled;
+        }
+        SpinBox {
+            minimum: 0;
+            maximum: 7;
+            value <=> root.io-level;
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 8px;
+        Button {
+            text: "OK";
+            primary: true;
+            clicked => { root.apply(Math.round(root.nice-value), root.io-on, root.io-class, root.io-level); }
+        }
+        Button {
+            text: "Cancel";
+            clicked => { root.cancel(); }
+        }
+    }
+}

@@ -1,0 +1,373 @@
+import { Theme } from "../theme.slint";
+import { SidebarItem, PerfGraph, TickMark, TileSection, CoreTile, StatItem, BarSeg } from "../structs.slint";
+import { BodyText, CaptionText, HeaderText, BigNumber } from "../widgets/text.slint";
+import { Badge, TipBubble } from "../widgets/controls.slint";
+import { GraphPlot, GraphBlock } from "../widgets/graph.slint";
+
+component SidebarEntry inherits Rectangle {
+    in property <SidebarItem> item;
+    in property <[TickMark]> ticks;
+    callback clicked();
+    height: Theme.sidebar-entry-height;
+    background: root.item.selected ? Theme.selection : touch.has-hover ? Theme.hover : transparent;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 10px;
+        Rectangle {
+            width: 64px;
+            GraphPlot {
+                y: (parent.height - self.height) / 2;
+                width: parent.width;
+                height: Theme.sidebar-graph-height;
+                series: root.item.series;
+                ticks: root.ticks;
+                rows: 10;
+                key: "sidebar";
+                frame: Theme.tint(root.item.tint);
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            BodyText {
+                text: root.item.title;
+                font-size: Theme.sidebar-title-size;
+                overflow: elide;
+            }
+            if root.item.subtitle != "" : CaptionText {
+                text: root.item.subtitle;
+                overflow: elide;
+            }
+            CaptionText {
+                text: root.item.summary;
+                color: Theme.text;
+                overflow: elide;
+            }
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component CoreTileView inherits Rectangle {
+    in property <CoreTile> tile;
+    in property <[TickMark]> ticks;
+    min-height: Theme.core-tile-height;
+    GraphPlot {
+        width: parent.width;
+        height: Theme.core-tile-height;
+        series: root.tile.series;
+        ticks: root.ticks;
+        rows: 10;
+        key: "tile";
+        frame: Theme.tint(root.tile.tint);
+    }
+    CaptionText {
+        x: 4px;
+        y: 2px;
+        text: root.tile.value;
+        color: Theme.text;
+    }
+    if root.tile.badge != "" : Badge {
+        x: parent.width - self.width - 3px;
+        y: 3px;
+        letter: root.tile.badge;
+        tint: Theme.tint(root.tile.tint);
+    }
+}
+
+// A processor as a square shaded by how busy it is.
+component CoreHeatTile inherits Rectangle {
+    in property <CoreTile> tile;
+    background: Theme.tint(root.tile.tint).with-alpha(root.tile.usage);
+    border-width: 1px;
+    border-color: Theme.tint(root.tile.tint);
+    CaptionText {
+        width: parent.width;
+        height: parent.height;
+        text: root.tile.value;
+        color: Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.tile.badge != "" : Badge {
+        x: parent.width - self.width - 3px;
+        y: 3px;
+        letter: root.tile.badge;
+        tint: Theme.tint(root.tile.tint);
+    }
+}
+
+export component PerformancePage inherits Rectangle {
+    in property <[SidebarItem]> sidebar;
+    in property <string> page-title;
+    in property <string> page-subtitle;
+    in property <int> page-tint: 0;
+    in property <bool> estimated: false;
+    in property <string> banner;
+    in property <[[PerfGraph]]> graph-rows;
+    in property <[string]> tips;
+    in property <[TickMark]> ticks;
+    in property <[TickMark]> mini-ticks;
+    in property <[TileSection]> tile-sections;
+    in property <[BarSeg]> bar;
+    in property <[StatItem]> big-stats;
+    in property <[StatItem]> info;
+    in property <[StatItem]> info-right;
+    in property <length> bound-width: 900px;
+    // Width of the device list; the user can drag its right edge.
+    in-out property <length> sidebar-width: Theme.sidebar-width;
+    callback sidebar-resized(length);
+    callback device-selected(string);
+    callback graph-hovered(int, float);
+    callback graph-context(length, length);
+
+    background: Theme.window-bg;
+
+    pure function clamp-side(w: length) -> length {
+        return max(Theme.sidebar-min-width, min(w, root.width - Theme.perf-page-min-width));
+    }
+    property <length> side-w: root.clamp-side(root.sidebar-width);
+    // Width available to the page content (page-lay padding is 14px per side).
+    property <length> page-content-w: Math.max(0px, root.width - root.side-w - 28px);
+
+    HorizontalLayout {
+        // ---- sidebar ----
+        Rectangle {
+            width: root.side-w;
+            background: Theme.panel-bg;
+            Flickable {
+                content-height: side-lay.preferred-height;
+                side-lay := VerticalLayout {
+                    padding-top: 4px;
+                    for item in root.sidebar : SidebarEntry {
+                        item: item;
+                        ticks: root.mini-ticks;
+                        clicked => { root.device-selected(item.id); }
+                    }
+                }
+            }
+            Rectangle {
+                x: parent.width - 1px;
+                width: 1px;
+                background: Theme.border;
+            }
+            Rectangle {
+                x: parent.width - self.width;
+                width: 5px;
+                background: resize.pressed || resize.has-hover ? Theme.accent.with-alpha(0.45) : transparent;
+                resize := TouchArea {
+                    mouse-cursor: MouseCursor.ew-resize;
+                    moved => {
+                        if (self.pressed) {
+                            root.sidebar-width = root.clamp-side(root.side-w + (self.mouse-x - self.pressed-x));
+                        }
+                    }
+                    changed pressed => {
+                        if (!self.pressed) {
+                            root.sidebar-resized(root.side-w);
+                        }
+                    }
+                }
+            }
+        }
+        // ---- device page ----
+        Flickable {
+            horizontal-stretch: 1;
+            content-height: page-lay.preferred-height + 24px;
+            page-lay := VerticalLayout {
+                padding: 14px;
+                padding-top: 10px;
+                spacing: 10px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    HeaderText {
+                        text: root.page-title;
+                        font-family: Theme.font-body;
+                        font-weight: 400;
+                        font-size: 20px;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                    if root.estimated : VerticalLayout {
+                        padding-top: 3px;
+                        alignment: start;
+                        Rectangle {
+                            width: est-text.preferred-width + 14px;
+                            height: 20px;
+                            border-width: 1px;
+                            border-color: Theme.warn;
+                            est-text := CaptionText {
+                                text: "~ Estimated";
+                                horizontal-alignment: center;
+                                color: Theme.warn;
+                            }
+                            est-touch := TouchArea { }
+                            TipBubble {
+                                text: "Values marked ~ are estimated because exact power counters are not readable without administrator rights";
+                                hovered: est-touch.has-hover;
+                                bound-width: root.bound-width;
+                            }
+                        }
+                    }
+                    BodyText {
+                        text: root.page-subtitle;
+                        color: Theme.text-secondary;
+                        overflow: elide;
+                        horizontal-alignment: right;
+                    }
+                }
+                if root.banner != "" : Rectangle {
+                    height: 24px;
+                    background: Theme.warn.with-alpha(0.2);
+                    border-width: 1px;
+                    border-color: Theme.warn;
+                    BodyText {
+                        x: 8px;
+                        text: root.banner;
+                    }
+                }
+                for row in root.graph-rows : HorizontalLayout {
+                    spacing: 10px;
+                    for g in row : GraphBlock {
+                        graph: g;
+                        ticks: root.ticks;
+                        tip: root.tips[g.id];
+                        frame: Theme.tint(root.page-tint);
+                        plot-min-height: root.graph-rows.length > 2 ? 60px : 90px;
+                        hovered(s) => { root.graph-hovered(g.id, s); }
+                        context-requested(x, y) => { root.graph-context(x, y); }
+                    }
+                }
+                for sec in root.tile-sections : section := VerticalLayout {
+                    property <int> cols: Math.ceil(sec.tiles.length / Math.max(1, Math.min(Theme.core-tile-pref-rows, sec.tiles.length)));
+                    // Squares of about 48px, as many per row as fit.
+                    property <int> heat-cols: Math.max(1, Math.floor((root.page-content-w + 4px) / 50px));
+                    property <length> heat-cell: (root.page-content-w - (self.heat-cols - 1) * 4px) / self.heat-cols;
+                    spacing: 2px;
+                    CaptionText { text: sec.title; height: 16px; }
+                    for r in sec.heat ? Math.ceil(sec.tiles.length / section.heat-cols) : 0 : HorizontalLayout {
+                        spacing: 2px;
+                        alignment: start;
+                        height: section.heat-cell;
+                        for k in section.heat-cols : Rectangle {
+                            width: section.heat-cell;
+                            if r * section.heat-cols + k < sec.tiles.length : CoreHeatTile {
+                                tile: sec.tiles[r * section.heat-cols + k];
+                            }
+                        }
+                    }
+                    for r in sec.heat ? 0 : Math.ceil(sec.tiles.length / Math.max(1, section.cols)) : HorizontalLayout {
+                        spacing: 4px;
+                        height: Theme.core-tile-height;
+                        for k in section.cols : Rectangle {
+                            if r * section.cols + k < sec.tiles.length : CoreTileView {
+                                tile: sec.tiles[r * section.cols + k];
+                                ticks: root.mini-ticks;
+                            }
+                        }
+                    }
+                }
+                if root.bar.length > 0 : VerticalLayout {
+                    spacing: 4px;
+                    CaptionText { text: "Memory composition"; height: 16px; }
+                    HorizontalLayout {
+                        height: 22px;
+                        for seg in root.bar : Rectangle {
+                            horizontal-stretch: max(0.001, seg.frac);
+                            background: Theme.tint(seg.tint).with-alpha(0.55);
+                            border-width: 1px;
+                            border-color: Theme.tint(seg.tint);
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        for seg in root.bar : HorizontalLayout {
+                            spacing: 4px;
+                            Rectangle {
+                                width: 10px;
+                                height: 10px;
+                                background: Theme.tint(seg.tint);
+                            }
+                            CaptionText { text: seg.label + ": " + seg.value; }
+                        }
+                    }
+                }
+                // big numbers
+                HorizontalLayout {
+                    padding-top: 5px;
+                    padding-bottom: 5px;
+                    spacing: 28px;
+                    alignment: start;
+                    for s in root.big-stats : Rectangle {
+                        // Wide enough for the label, the expected widest value and the current value.
+                        width: max(stat-label.preferred-width, max(stat-sample.preferred-width, stat-value.preferred-width));
+                        preferred-height: stat-lay.preferred-height;
+                        stat-sample := BigNumber {
+                            visible: false;
+                            text: s.sample;
+                            font-size: 22px;
+                        }
+                        stat-lay := VerticalLayout {
+                            stat-label := CaptionText { text: s.label; }
+                            stat-value := BigNumber {
+                                text: s.value;
+                                font-size: 22px;
+                            }
+                        }
+                    }
+                }
+                // static info grid (two columns, split by Rust)
+                HorizontalLayout {
+                    spacing: 28px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: start;
+                        spacing: 2px;
+                        for s[i] in root.info : HorizontalLayout {
+                            spacing: 8px;
+                            padding-top: s.value == "" && i > 0 ? 8px : 0px;
+                            if s.value == "" : BodyText { text: s.label; font-family: Theme.font-header; font-weight: Theme.font-header-weight; }
+                            if s.marker : VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 10px;
+                                    height: 10px;
+                                    background: Theme.tint(s.tint);
+                                }
+                            }
+                            if s.value != "" : CaptionText { text: s.label + ":"; width: s.marker ? 150px : 160px; }
+                            if s.value != "" && !s.marker : BodyText { text: s.value; overflow: elide; horizontal-stretch: 1; }
+                            if s.value != "" && s.marker : CaptionText { text: s.value; overflow: elide; horizontal-stretch: 1; }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: start;
+                        spacing: 2px;
+                        for s[i] in root.info-right : HorizontalLayout {
+                            spacing: 8px;
+                            padding-top: s.value == "" && i > 0 ? 8px : 0px;
+                            if s.value == "" : BodyText { text: s.label; font-family: Theme.font-header; font-weight: Theme.font-header-weight; }
+                            if s.marker : VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 10px;
+                                    height: 10px;
+                                    background: Theme.tint(s.tint);
+                                }
+                            }
+                            if s.value != "" : CaptionText { text: s.label + ":"; width: s.marker ? 150px : 160px; }
+                            if s.value != "" && !s.marker : BodyText { text: s.value; overflow: elide; horizontal-stretch: 1; }
+                            if s.value != "" && s.marker : CaptionText { text: s.value; overflow: elide; horizontal-stretch: 1; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

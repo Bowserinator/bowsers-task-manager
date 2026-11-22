@@ -1,0 +1,90 @@
+import { Theme } from "../theme.slint";
+import { SysLine, LogoSeg } from "../structs.slint";
+import { BodyText, HeaderText, MonoText } from "../widgets/text.slint";
+import { ScrollbarV } from "../widgets/controls.slint";
+
+export component SysinfoPage inherits Rectangle {
+    in property <[LogoSeg]> logo;
+    in property <int> logo-cols;
+    in property <int> logo-rows;
+    in property <string> title;
+    in property <[SysLine]> lines;
+
+    property <length> char-width: measure.preferred-width / 10;
+    property <length> line-height: measure.preferred-height;
+
+    background: Theme.window-bg;
+
+    measure := MonoText {
+        text: "MMMMMMMMMM";
+        visible: false;
+    }
+
+    page := Flickable {
+        width: parent.width - (bar.visible ? bar.width : 0px);
+        height: parent.height;
+        interactive: false;
+        content-height: max(self.height, root.lines.length * 20px + 90px);
+        HorizontalLayout {
+            width: page.width;
+            height: page.content-height;
+            padding: 24px;
+            spacing: 40px;
+            alignment: start;
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    preferred-width: root.logo-cols * root.char-width;
+                    min-width: self.preferred-width;
+                    preferred-height: root.logo-rows * root.line-height;
+                    min-height: self.preferred-height;
+                    for seg in root.logo : MonoText {
+                        x: seg.col * root.char-width;
+                        y: seg.row * root.line-height;
+                        text: seg.text;
+                        color: seg.themed ? Theme.text : seg.color;
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                HeaderText {
+                    text: root.title;
+                    height: 28px;
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border;
+                }
+                Rectangle { height: 8px; }
+                HorizontalLayout {
+                    spacing: 24px;
+                    alignment: start;
+                    VerticalLayout {
+                        alignment: start;
+                        for line in root.lines : BodyText {
+                            text: line.label;
+                            color: Theme.text-secondary;
+                            height: 20px;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: start;
+                        for line in root.lines : BodyText {
+                            text: line.value;
+                            height: 20px;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    bar := ScrollbarV {
+        x: parent.width - self.width;
+        height: parent.height;
+        viewport-size: page.content-height;
+        visible-size: page.height;
+        offset: -page.content-y;
+        scrolled(o) => { page.content-y = -o; }
+    }
+}

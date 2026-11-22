@@ -1,0 +1,67 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { SignalRow } from "../structs.slint";
+import { DialogFrame } from "frame.slint";
+import { BodyText, CaptionText } from "../widgets/text.slint";
+import { Button, ScrollbarV } from "../widgets/controls.slint";
+
+export component SignalDialog inherits DialogFrame {
+    in property <[SignalRow]> signals;
+    callback send(int);
+    in-out property <int> current: -1;
+
+    dialog-width: 520px;
+    dialog-height: 420px;
+    accept => {
+        if (root.current >= 0) {
+            root.send(root.signals[root.current].number);
+        }
+    }
+
+    Rectangle {
+        vertical-stretch: 1;
+        list := ListView {
+            width: parent.width - (bar.visible ? bar.width : 0px);
+            height: parent.height;
+            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            for sig[i] in root.signals : Rectangle {
+                height: Theme.row-height;
+                background: i == root.current ? Theme.selection : t.has-hover ? Theme.hover : transparent;
+                t := TouchArea {
+                    clicked => { root.current = i; }
+                    double-clicked => { root.send(sig.number); }
+                }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    spacing: 8px;
+                    BodyText { text: "\{sig.number}"; width: 34px; horizontal-alignment: right; }
+                    BodyText { text: sig.name; width: 100px; }
+                    BodyText { text: sig.desc; horizontal-stretch: 1; overflow: elide; color: Theme.text-secondary; }
+                }
+            }
+        }
+        bar := ScrollbarV {
+            x: parent.width - self.width;
+            height: parent.height;
+            viewport-size: list.content-height;
+            visible-size: list.visible-height;
+            offset: -list.content-y;
+            scrolled(o) => { list.content-y = -o; }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 8px;
+        Button {
+            text: "Send";
+            primary: true;
+            enabled: root.current >= 0;
+            clicked => { root.send(root.signals[root.current].number); }
+        }
+        Button {
+            text: "Cancel";
+            clicked => { root.cancel(); }
+        }
+    }
+}

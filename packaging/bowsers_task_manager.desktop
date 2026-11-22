@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Bowser's Task Manager
+GenericName=Task Manager
+Comment=Monitor and manage processes and system resources
+Exec=bowsers_task_manager
+Icon=btm
+Terminal=false
+StartupNotify=true
+Categories=System;Monitor;
+Keywords=task;process;monitor;cpu;memory;system;
+StartupWMClass=bowsers_task_manager

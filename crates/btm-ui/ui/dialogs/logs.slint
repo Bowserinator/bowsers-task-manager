@@ -1,0 +1,65 @@
+import { Theme } from "../theme.slint";
+import { DialogFrame } from "frame.slint";
+import { MonoText } from "../widgets/text.slint";
+import { Button, ScrollbarV } from "../widgets/controls.slint";
+
+// Read-only log tail.
+export component LogsDialog inherits DialogFrame {
+    in property <string> text;
+    callback copy();
+    callback refresh();
+
+    dialog-width: 760px;
+    dialog-height: 480px;
+    accept => { root.cancel(); }
+    changed text => { log-scroll.content-y = min(0px, log-scroll.height - log-scroll.content-height); }
+    init => { log-scroll.content-y = min(0px, log-scroll.height - log-scroll.content-height); }
+
+    Rectangle {
+        vertical-stretch: 1;
+        background: Theme.field-bg;
+        border-width: 1px;
+        border-color: Theme.border;
+        clip: true;
+        log-scroll := Flickable {
+            width: parent.width - bar.width;
+            content-height: log-text.preferred-height + 8px;
+            log-text := MonoText {
+                x: 6px;
+                y: 4px;
+                width: parent.width - 12px;
+                text: root.text;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+        bar := ScrollbarV {
+            x: parent.width - self.width;
+            height: parent.height;
+            viewport-size: log-scroll.content-height;
+            visible-size: log-scroll.height;
+            offset: -log-scroll.content-y;
+            scrolled(y) => { log-scroll.content-y = -y; }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 8px;
+        Button {
+            text: "Refresh";
+            clicked => {
+                root.refresh();
+                log-scroll.content-y = min(0px, log-scroll.height - log-scroll.content-height);
+            }
+        }
+        Button {
+            text: "Copy";
+            clicked => { root.copy(); }
+        }
+        Button {
+            text: "Close";
+            primary: true;
+            clicked => { root.cancel(); }
+        }
+    }
+}

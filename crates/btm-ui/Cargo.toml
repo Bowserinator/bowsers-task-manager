@@ -1,0 +1,32 @@
+[package]
+name = "btm-ui"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "bowsers_task_manager"
+path = "src/main.rs"
+
+[features]
+default = ["winit-hooks", "systemd-journal"]
+systemd-journal = ["btm-platform/systemd-journal"]
+# Window-manager hooks (always on top) that go through the winit window.
+winit-hooks = ["slint/unstable-winit-030"]
+
+[dependencies]
+clap.workspace = true
+btm-core.workspace = true
+btm-platform.workspace = true
+btm-store.workspace = true
+hyfetch.workspace = true
+libc.workspace = true
+percent-encoding.workspace = true
+slint.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
+[dev-dependencies]
+btm-platform-fake.workspace = true

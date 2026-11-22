@@ -1,0 +1,538 @@
+import { Theme } from "../theme.slint";
+import { Icon } from "icon.slint";
+import { BodyText, CaptionText } from "text.slint";
+
+// ---- Button (flat Win10 style: default / hover / pressed / disabled / focus) ----
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> primary: false;
+    callback clicked();
+
+    height: Theme.button-height;
+    min-width: 76px;
+    preferred-width: label.preferred-width + 24px;
+    background: !root.enabled ? Theme.button-face.with-alpha(0.5)
+        : touch.pressed ? Theme.pressed
+        : touch.has-hover ? Theme.hover
+        : Theme.button-face;
+    border-width: 1px;
+    border-color: !root.enabled ? Theme.border
+        : (touch.has-hover || root.primary || fs.has-focus) ? Theme.accent
+        : Theme.button-border;
+
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            clicked => {
+                fs.focus();
+                root.clicked();
+            }
+        }
+    }
+    label := BodyText {
+        x: 12px;
+        y: -Theme.label-lift;
+        width: parent.width - 24px;
+        height: parent.height;
+        text: root.text;
+        color: root.enabled ? Theme.text : Theme.text-disabled;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+}
+
+// ---- Checkbox ----
+export component Checkbox inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> checked: false;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    height: 20px;
+    HorizontalLayout {
+        spacing: 8px;
+        Rectangle {
+            width: 14px;
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                border-width: 1px;
+                border-color: root.enabled ? (touch.has-hover ? Theme.accent : Theme.text-secondary) : Theme.text-disabled;
+                background: root.checked && root.enabled ? Theme.accent : Theme.field-bg;
+                if root.checked : Icon {
+                    name: "check";
+                    tint: white;
+                    width: 12px;
+                    height: 12px;
+                }
+            }
+        }
+        BodyText {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.text-disabled;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+// ---- Radio ----
+export component Radio inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected: false;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 20px;
+    HorizontalLayout {
+        spacing: 8px;
+        Rectangle {
+            width: 14px;
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                border-radius: 7px;
+                border-width: 1px;
+                border-color: root.enabled ? (touch.has-hover ? Theme.accent : Theme.text-secondary) : Theme.text-disabled;
+                background: Theme.field-bg;
+                if root.selected : Rectangle {
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Theme.accent;
+                }
+            }
+        }
+        BodyText {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.text-disabled;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+// ---- Separator ----
+export component Separator inherits Rectangle {
+    height: 1px;
+    background: Theme.border;
+}
+
+// ---- Badge ("P" / "E") ----
+export component Badge inherits Rectangle {
+    in property <string> letter: "P";
+    in property <color> tint: Theme.core-p;
+    width: 14px;
+    height: 14px;
+    border-radius: 2px;
+    background: root.tint;
+    Text {
+        text: root.letter;
+        color: white;
+        font-family: Theme.font-header;
+        font-weight: Theme.font-header-weight;
+        font-size: 10px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// ---- Heat cell ----
+export component HeatCell inherits Rectangle {
+    in property <int> band: 0;
+    in property <string> text;
+    background: root.band <= 0 ? Theme.heat-0 : root.band == 1 ? Theme.heat-1 : root.band == 2 ? Theme.heat-2 : root.band == 3 ? Theme.heat-3 : Theme.heat-4;
+    BodyText {
+        x: 6px;
+        width: parent.width - 12px;
+        height: parent.height;
+        text: root.text;
+        horizontal-alignment: right;
+        overflow: elide;
+    }
+}
+
+// ---- Scrollbar (vertical) ----
+export component ScrollbarV inherits Rectangle {
+    in property <length> viewport-size;
+    in property <length> visible-size;
+    in property <length> offset: 0px;
+    callback scrolled(length);
+
+    width: Theme.scrollbar-width;
+    background: transparent;
+    property <length> max-offset: max(0px, root.viewport-size - root.visible-size);
+    property <length> thumb-len: root.viewport-size <= 0px ? root.height
+        : max(24px, root.height * min(1.0, root.visible-size / root.viewport-size));
+    property <length> travel: max(1px, root.height - root.thumb-len);
+    visible: root.max-offset > 0px;
+
+    thumb := Rectangle {
+        x: 2px;
+        width: parent.width - 4px;
+        height: root.thumb-len;
+        y: root.max-offset <= 0px ? 0px : root.travel * (root.offset / root.max-offset);
+        background: touch.pressed ? Theme.text-secondary : touch.has-hover ? Theme.text-secondary.with-alpha(0.8) : Theme.text-disabled;
+        touch := TouchArea {
+            property <length> start-mouse;
+            property <length> start-offset;
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                    self.start-mouse = self.absolute-position.y + self.mouse-y;
+                    self.start-offset = root.offset;
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    let delta = (self.absolute-position.y + self.mouse-y) - self.start-mouse;
+                    root.scrolled(min(root.max-offset, max(0px, self.start-offset + delta * (root.max-offset / root.travel))));
+                }
+            }
+        }
+    }
+}
+
+// ---- Scrollbar (horizontal) ----
+export component ScrollbarH inherits Rectangle {
+    in property <length> viewport-size;
+    in property <length> visible-size;
+    in property <length> offset: 0px;
+    callback scrolled(length);
+
+    height: Theme.scrollbar-width;
+    background: transparent;
+    property <length> max-offset: max(0px, root.viewport-size - root.visible-size);
+    property <length> thumb-len: root.viewport-size <= 0px ? root.width
+        : max(24px, root.width * min(1.0, root.visible-size / root.viewport-size));
+    property <length> travel: max(1px, root.width - root.thumb-len);
+    visible: root.max-offset > 0px;
+
+    thumb := Rectangle {
+        y: 2px;
+        height: parent.height - 4px;
+        width: root.thumb-len;
+        x: root.max-offset <= 0px ? 0px : root.travel * (root.offset / root.max-offset);
+        background: touch.pressed ? Theme.text-secondary : touch.has-hover ? Theme.text-secondary.with-alpha(0.8) : Theme.text-disabled;
+        touch := TouchArea {
+            property <length> start-mouse;
+            property <length> start-offset;
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                    self.start-mouse = self.absolute-position.x + self.mouse-x;
+                    self.start-offset = root.offset;
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    let delta = (self.absolute-position.x + self.mouse-x) - self.start-mouse;
+                    root.scrolled(min(root.max-offset, max(0px, self.start-offset + delta * (root.max-offset / root.travel))));
+                }
+            }
+        }
+    }
+}
+
+// ---- Text field with clear button ----
+export component TextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    callback edited(string);
+    callback accepted(string);
+
+    height: 24px;
+    min-width: 120px;
+    background: Theme.field-bg;
+    border-width: 1px;
+    border-color: ti.has-focus ? Theme.accent : Theme.button-border;
+
+    public function focus-field() {
+        ti.focus();
+    }
+    public function select-text() {
+        ti.select-all();
+    }
+
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 4px;
+        spacing: 4px;
+        Rectangle {
+            horizontal-stretch: 1;
+            ti := TextInput {
+                width: parent.width;
+                height: parent.height;
+                text <=> root.text;
+                color: Theme.text;
+                font-family: Theme.font-body;
+                font-size: Theme.text-size;
+                vertical-alignment: center;
+                single-line: true;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+            }
+            if root.text == "" && !ti.has-focus : CaptionText {
+                width: parent.width;
+                height: parent.height;
+                text: root.placeholder;
+                color: Theme.text-disabled;
+            }
+        }
+        if root.text != "" : Rectangle {
+            width: 16px;
+            Icon {
+                name: "close";
+                width: 10px;
+                height: 10px;
+                tint: Theme.text-secondary;
+            }
+            TouchArea {
+                clicked => {
+                    root.text = "";
+                    root.edited("");
+                }
+            }
+        }
+    }
+}
+
+// ---- Slider ----
+export component Slider inherits Rectangle {
+    in-out property <float> value: 0;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    callback changed(float);
+    height: 20px;
+    min-width: 120px;
+    property <float> frac: root.maximum <= root.minimum ? 0 : (root.value - root.minimum) / (root.maximum - root.minimum);
+
+    Rectangle {
+        y: (parent.height - 4px) / 2;
+        height: 4px;
+        background: Theme.border;
+        Rectangle {
+            x: 0px;
+            width: parent.width * root.frac;
+            background: Theme.accent;
+        }
+    }
+    Rectangle {
+        width: 10px;
+        height: 18px;
+        x: (parent.width - self.width) * root.frac;
+        y: 1px;
+        background: touch.pressed ? Theme.accent : Theme.button-face;
+        border-width: 1px;
+        border-color: Theme.accent;
+    }
+    touch := TouchArea {
+        function update() {
+            let f = min(1.0, max(0.0, (self.mouse-x - 5px) / max(1px, root.width - 10px)));
+            root.value = root.minimum + f * (root.maximum - root.minimum);
+            root.changed(root.value);
+        }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                self.update();
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                self.update();
+            }
+        }
+    }
+}
+
+// ---- Spin box ----
+export component SpinBox inherits Rectangle {
+    in-out property <int> value: 0;
+    in property <int> minimum: 0;
+    in property <int> maximum: 100;
+    callback changed(int);
+    height: 24px;
+    width: 80px;
+    background: Theme.field-bg;
+    border-width: 1px;
+    border-color: Theme.button-border;
+    HorizontalLayout {
+        padding-left: 6px;
+        BodyText {
+            text: "\{root.value}";
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            width: 18px;
+            Rectangle {
+                background: up.has-hover ? Theme.hover : transparent;
+                Icon {
+                    name: "caret-up";
+                    width: 10px;
+                    height: 10px;
+                }
+                up := TouchArea {
+                    clicked => {
+                        root.value = min(root.maximum, root.value + 1);
+                        root.changed(root.value);
+                    }
+                }
+            }
+            Rectangle {
+                background: down.has-hover ? Theme.hover : transparent;
+                Icon {
+                    name: "caret-down";
+                    width: 10px;
+                    height: 10px;
+                }
+                down := TouchArea {
+                    clicked => {
+                        root.value = max(root.minimum, root.value - 1);
+                        root.changed(root.value);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---- Combo box (drop-down list) ----
+export component ComboBox inherits Rectangle {
+    in property <bool> open-above: false;
+    in property <[string]> model;
+    in-out property <int> current: 0;
+    in property <bool> enabled: true;
+    callback selected(int);
+    height: 24px;
+    min-width: 140px;
+    background: Theme.field-bg;
+    border-width: 1px;
+    border-color: !root.enabled ? Theme.border : touch.has-hover ? Theme.accent : Theme.button-border;
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 4px;
+        BodyText {
+            text: root.current >= 0 && root.current < root.model.length ? root.model[root.current] : "";
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        Rectangle {
+            width: 12px;
+            Icon {
+                name: "chevron-down";
+                width: parent.width;
+                height: self.width;
+                y: (parent.height - self.height) / 2;
+            }
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { popup.show(); }
+    }
+    popup := PopupWindow {
+        x: 0px;
+        y: root.open-above ? -self.height : root.height;
+        width: root.width;
+        Rectangle {
+            background: Theme.menu-bg;
+            border-width: 1px;
+            border-color: Theme.menu-border;
+            VerticalLayout {
+                padding: 1px;
+                for item[i] in root.model : Rectangle {
+                    height: 22px;
+                    background: row-touch.has-hover ? Theme.menu-hover : transparent;
+                    BodyText {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        height: parent.height;
+                        text: item;
+                    }
+                    row-touch := TouchArea {
+                        clicked => {
+                            root.current = i;
+                            root.selected(i);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---- Segmented control (Services: System | User) ----
+export component Segmented inherits Rectangle {
+    in property <[string]> items;
+    in-out property <int> current: 0;
+    callback selected(int);
+    height: 24px;
+    border-width: 1px;
+    border-color: Theme.button-border;
+    HorizontalLayout {
+        for item[i] in root.items : Rectangle {
+            min-width: 70px;
+            background: i == root.current ? Theme.accent : (t.has-hover ? Theme.hover : transparent);
+            BodyText {
+                text: item;
+                color: Theme.text;
+                horizontal-alignment: center;
+            }
+            t := TouchArea {
+                clicked => {
+                    root.current = i;
+                    root.selected(i);
+                }
+            }
+        }
+    }
+}
+
+// ---- Tooltip bubble: place as the LAST child of the element it describes ----
+export component TipBubble inherits Rectangle {
+    in property <string> text;
+    in property <bool> hovered: false;
+    // Width of the window, so the bubble never leaves it.
+    in property <length> bound-width: 900px;
+    property <bool> shown: false;
+    background: transparent;
+    width: 0px;
+    height: 0px;
+
+    changed hovered => {
+        if (!root.hovered) {
+            root.shown = false;
+        }
+    }
+    Timer {
+        interval: 600ms;
+        running: root.hovered && root.text != "";
+        triggered => { root.shown = root.hovered; }
+    }
+    if root.shown && root.hovered : Rectangle {
+        y: 22px;
+        x: min(0px, root.bound-width - root.absolute-position.x - self.width - 4px);
+        width: lbl.preferred-width + 14px;
+        height: 22px;
+        background: Theme.menu-bg;
+        border-width: 1px;
+        border-color: Theme.menu-border;
+        lbl := CaptionText {
+            x: 7px;
+            text: root.text;
+            color: Theme.text;
+        }
+    }
+}
