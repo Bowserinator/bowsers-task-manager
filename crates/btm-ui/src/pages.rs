@@ -640,6 +640,24 @@ pub fn selected_service(st: &State, key: &str) -> Option<ServiceInfo> {
     effective_services(st).into_iter().find(|s| service_key(s) == key)
 }
 
+/// The service a process belongs to: the one it is the main process of, or else the one whose
+/// control group is the process's own.
+pub fn service_of(st: &State, row: &ProcessRow) -> Option<ServiceInfo> {
+    let services = effective_services(st);
+    if let Some(s) = services.iter().find(|s| s.pid == Some(row.key.pid)) {
+        return Some(s.clone());
+    }
+    let cgroup = std::fs::read_to_string(format!("/proc/{}/cgroup", row.key.pid)).ok()?;
+    let unit = cgroup.lines().filter_map(|l| l.rsplit(':').next()?.rsplit('/').next().filter(|c| c.ends_with(".service"))).next()?;
+    services.into_iter().find(|s| s.name == unit)
+}
+
+/// The container whose control group holds the process.
+pub fn container_of(st: &State, row: &ProcessRow) -> Option<btm_core::container_tree::Container> {
+    let cgroup = std::fs::read_to_string(format!("/proc/{}/cgroup", row.key.pid)).ok()?;
+    st.snap.containers.rows.iter().find(|c| c.key.id.len() >= 12 && cgroup.contains(&c.key.id)).cloned()
+}
+
 // ---- context menus ---------------------------------------------------------------------------------
 
 fn open_process_group_menu(ui: &MainWindow, st: &mut State, keys: Vec<ProcKey>, x: f32, y: f32) {
@@ -682,7 +700,7 @@ fn process_menu(st: &State, row: &ProcessRow, count: usize, group: &[ProcKey]) -
     let search = if row.name.is_empty() { search.disabled("The process has no name") } else { search };
     let service = Item::action("ctx.service", "Go to service");
     let service = if has_service { service } else { service.disabled("This process is not part of a service") };
-    vec![
+    let mut items = vec![
         single(Item::action("ctx.details", "Details\u{2026}")),
         single(open),
         single(Item::action("ctx.copycmd", "Copy command")),
@@ -698,7 +716,22 @@ fn process_menu(st: &State, row: &ProcessRow, count: usize, group: &[ProcKey]) -
         Item::sep(),
         group_or_single(search),
         single(service),
-    ]
+    ];
+    let end_all = if let Some(container) = container_of(st, row) {
+        let stop = Item::action("ctx.endctr", "End task (stop container)");
+        let can = btm_core::container_tree::Action::Stop.allows(container.state);
+        Some(if can { stop } else { stop.disabled("The container is not running") })
+    } else if let (Some(service), Some(provider)) = (service_of(st, row), st.backend.services.as_ref()) {
+        let stop = Item::action("ctx.endsvc", "End task (end service)");
+        let can = crate::listviews::available_actions(&service, &provider.caps(), &provider.actions(&service)).contains(&btm_core::providers::ServiceAction::Stop);
+        Some(if can { stop } else { stop.disabled("Not available in the current state") })
+    } else {
+        None
+    };
+    if let (Some(item), Some(at)) = (end_all, items.iter().position(|i| i.id == "ctx.end")) {
+        items.insert(at, single(item));
+    }
+    items
 }
 
 fn header_menu(st: &State, clicked: Col) -> Vec<Item> {

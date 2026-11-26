@@ -72,6 +72,7 @@ pub enum DetailSection {
     Namespaces,
     Cgroup,
     CpuAffinity,
+    FileLocks,
 }
 
 #[derive(Clone, Debug)]

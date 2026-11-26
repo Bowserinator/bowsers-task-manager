@@ -492,6 +492,7 @@ const DEFAULT_COL_WIDTHS: &[(btm_core::demand::DetailSection, &[f32])] = &[
     (btm_core::demand::DetailSection::Namespaces, &[100.0, 170.0]),
     (btm_core::demand::DetailSection::Cgroup, &[121.0]),
     (btm_core::demand::DetailSection::CpuAffinity, &[100.0]),
+    (btm_core::demand::DetailSection::FileLocks, &[60.0, 70.0, 70.0, 80.0, 85.0]),
 ];
 
 fn default_col_widths(section: btm_core::demand::DetailSection, titles: &[String]) -> Vec<f32> {
@@ -749,6 +750,16 @@ pub fn context_action(ui: &MainWindow, st: &mut State, id: &str) {
         "nice" => open_nice(ui, st, key),
         "affinity" => open_affinity(ui, st, key),
         "details" => open_details(ui, st, key),
+        "endsvc" => {
+            if let Some(service) = pages::service_of(st, &row) {
+                perform_services(ui, st, vec![service], btm_core::providers::ServiceAction::Stop);
+            }
+        }
+        "endctr" => {
+            if let Some(container) = pages::container_of(st, &row) {
+                crate::containerview::act(ui, st, container, btm_core::container_tree::Action::Stop);
+            }
+        }
         "copypid" => ui.invoke_copy_to_clipboard(ss(&row.key.pid.to_string())),
         "copycmd" => ui.invoke_copy_to_clipboard(ss(if row.cmdline.is_empty() { &row.name } else { &row.cmdline })),
         "open" => {

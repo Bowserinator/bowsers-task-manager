@@ -1,9 +1,11 @@
 //! Ports in use, read from the kernel's socket tables.
 use crate::fs::Fs;
+use crate::helper::PrivilegedReader;
 use crate::procnet::socket_owners;
 use btm_core::providers::{PortEntry, PortProtocol};
 use btm_core::traits::PortProvider;
 use std::net::{Ipv4Addr, Ipv6Addr};
+use std::sync::Arc;
 
 const TABLES: [(&str, PortProtocol, bool); 4] = [
     ("net/tcp", PortProtocol::Tcp, false),
@@ -17,11 +19,18 @@ const TCP_LISTEN: &str = "0A";
 
 pub struct LinuxPorts {
     fs: Fs,
+    privileged: Option<Arc<dyn PrivilegedReader>>,
 }
 
 impl LinuxPorts {
     pub fn new(fs: Fs) -> Self {
-        LinuxPorts { fs }
+        LinuxPorts { fs, privileged: None }
+    }
+
+    /// Also lists the ports of processes this account cannot inspect, once an administrator session exists.
+    pub fn with_privileged(mut self, reader: Option<Arc<dyn PrivilegedReader>>) -> Self {
+        self.privileged = reader;
+        self
     }
 }
 
@@ -55,7 +64,16 @@ pub fn parse_table(text: &str, protocol: PortProtocol, v6: bool) -> Vec<(String,
 
 impl PortProvider for LinuxPorts {
     fn list(&self) -> Vec<PortEntry> {
-        let owners = socket_owners(&self.fs);
+        let mut owners = socket_owners(&self.fs);
+        let extra = self.privileged.as_ref().filter(|r| r.elevated()).and_then(|r| r.socket_owners());
+        for (inode, pids) in extra.into_iter().flatten() {
+            let known = owners.entry(inode).or_default();
+            for pid in pids {
+                if !known.contains(&pid) {
+                    known.push(pid);
+                }
+            }
+        }
         let mut out = Vec::new();
         for (table, protocol, v6) in TABLES {
             let Ok(text) = self.fs.read_proc(table) else { continue };

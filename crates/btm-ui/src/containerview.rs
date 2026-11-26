@@ -483,6 +483,11 @@ fn work(
     });
 }
 
+/// Runs `action` on one container.
+pub fn act(ui: &MainWindow, st: &mut State, row: Container, action: Action) {
+    perform(ui, st, (vec![row], action));
+}
+
 fn perform(ui: &MainWindow, st: &mut State, (rows, action): Batch) {
     let timeout = st.settings.container_stop_timeout;
     work(ui, st, move |p| {

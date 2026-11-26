@@ -231,7 +231,7 @@ impl Platform for LinuxPlatform {
         self.live.then(|| Box::new(crate::folder_picker::LinuxFolderPicker) as Box<dyn FolderPicker>)
     }
     fn port_provider(&self) -> Option<Box<dyn PortProvider>> {
-        Some(Box::new(LinuxPorts::new(self.fs.clone())))
+        Some(Box::new(LinuxPorts::new(self.fs.clone()).with_privileged(self.reader())))
     }
 
     fn system_info_provider(&self) -> Option<Box<dyn SystemInfoProvider>> {

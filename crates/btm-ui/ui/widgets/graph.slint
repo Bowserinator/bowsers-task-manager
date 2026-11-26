@@ -21,14 +21,18 @@ export component SeriesPaths inherits Rectangle {
             commands: s.fill;
             fill: Theme.tint(s.tint).with-alpha(s.fill-opacity);
         }
+        // A stroked path is drawn inset by half its width, so it is grown by that much to line up with the fill.
         if s.line != "" : Path {
-            width: parent.width;
-            height: parent.height;
-            viewbox-width: self.width / 1px;
-            viewbox-height: self.height / 1px;
+            property <length> stroke-size: 1px;
+            x: -self.stroke-size / 2;
+            y: -self.stroke-size / 2;
+            width: parent.width + self.stroke-size;
+            height: parent.height + self.stroke-size;
+            viewbox-width: parent.width / 1px;
+            viewbox-height: parent.height / 1px;
             commands: s.line;
             stroke: Theme.tint(s.tint).with-alpha(s.line-opacity);
-            stroke-width: 1px;
+            stroke-width: self.stroke-size;
         }
     }
 }

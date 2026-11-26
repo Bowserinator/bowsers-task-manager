@@ -72,7 +72,7 @@ pub struct DetailsState {
     pub col_widths: Vec<f32>,
 }
 
-pub const DETAIL_SECTIONS: [(DetailSection, &str); 10] = [
+pub const DETAIL_SECTIONS: [(DetailSection, &str); 11] = [
     (DetailSection::General, "General"),
     (DetailSection::Environment, "Environment"),
     (DetailSection::OpenFiles, "Open files"),
@@ -83,6 +83,7 @@ pub const DETAIL_SECTIONS: [(DetailSection, &str); 10] = [
     (DetailSection::Namespaces, "Namespaces"),
     (DetailSection::Cgroup, "Cgroup"),
     (DetailSection::CpuAffinity, "CPU affinity"),
+    (DetailSection::FileLocks, "File locks"),
 ];
 
 /// Slint models owned by the UI thread; their contents are updated in place so scroll position,

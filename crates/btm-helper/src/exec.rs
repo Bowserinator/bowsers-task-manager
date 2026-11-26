@@ -243,6 +243,29 @@ impl Executor {
                 }
                 Response::Fds(fds)
             }
+            Query::ProcFdInfo { target } => {
+                if let Err(r) = self.check(target) {
+                    return r;
+                }
+                let dir = match std::fs::read_dir(self.proc_root.join(format!("{}/fdinfo", target.pid))) {
+                    Ok(d) => d,
+                    Err(e) => return os_failed("open fdinfo directory", e.raw_os_error().unwrap_or(libc::EIO)),
+                };
+                let mut infos: Vec<(u32, String)> = dir
+                    .flatten()
+                    .filter_map(|e| {
+                        let fd: u32 = e.file_name().to_str()?.parse().ok()?;
+                        Some((fd, std::fs::read_to_string(e.path()).ok()?))
+                    })
+                    .collect();
+                infos.sort();
+                infos.truncate(MAX_FDS);
+                if self.start_time(target.pid) != Some(target.starttime) {
+                    return failed(ErrorCode::PidReused, None, "the process exited while it was read");
+                }
+                Response::Fds(infos)
+            }
+            Query::SocketOwners => Response::Owners(self.socket_owners()),
             Query::EnergyCounter { path } => {
                 let text = std::fs::read_to_string(format!("/sys/{path}"));
                 match text.ok().and_then(|t| t.trim().parse::<u64>().ok()) {
@@ -273,6 +296,27 @@ impl Executor {
                 }
             }
         }
+    }
+
+    fn socket_owners(&self) -> Vec<(u64, Vec<u32>)> {
+        let mut owners: HashMap<u64, Vec<u32>> = HashMap::new();
+        let Ok(dir) = std::fs::read_dir(&self.proc_root) else { return Vec::new() };
+        for entry in dir.flatten() {
+            let Some(pid) = entry.file_name().to_str().and_then(|n| n.parse::<u32>().ok()) else { continue };
+            let Ok(fds) = std::fs::read_dir(entry.path().join("fd")) else { continue };
+            for fd in fds.flatten() {
+                let Ok(link) = std::fs::read_link(fd.path()) else { continue };
+                let link = link.to_string_lossy();
+                let inode = link.strip_prefix("socket:[").and_then(|t| t.strip_suffix(']')).and_then(|t| t.parse::<u64>().ok());
+                if let Some(inode) = inode {
+                    let pids = owners.entry(inode).or_default();
+                    if !pids.contains(&pid) {
+                        pids.push(pid);
+                    }
+                }
+            }
+        }
+        owners.into_iter().collect()
     }
 
     fn proc_files(&self, targets: &[Target], file: ProcFile) -> Vec<(Target, String)> {

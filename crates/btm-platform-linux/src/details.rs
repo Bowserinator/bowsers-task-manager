@@ -214,6 +214,7 @@ pub fn collect(ctx: &DetailCtx<'_>, pid: u32, section: DetailSection) -> DetailB
         DetailSection::Namespaces => namespaces(ctx.fs, pid),
         DetailSection::Cgroup => cgroup(ctx.fs, pid),
         DetailSection::CpuAffinity => ctx.cores.sample(ctx.fs, ctx.clk_tck, ProcKey::new(pid, ctx.starttime)),
+        DetailSection::FileLocks => file_locks(ctx, pid),
     }
 }
 
@@ -474,6 +475,103 @@ fn cgroup(fs: &Fs, pid: u32) -> DetailBody {
     DetailBody::Fields(rows)
 }
 
+/// One entry of the kernel's lock table.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LockEntry {
+    pub id: String,
+    pub waiting: bool,
+    pub kind: String,
+    pub mandatory: bool,
+    pub mode: String,
+    pub pid: i64,
+    pub start: u64,
+    /// `None` when the lock runs to the end of the file.
+    pub end: Option<u64>,
+}
+
+/// One line of `/proc/locks`, or the text of a `lock:` line of `fdinfo`.
+pub fn parse_lock(line: &str) -> Option<LockEntry> {
+    let line = line.trim().strip_prefix("lock:").unwrap_or(line).trim();
+    let mut tokens = line.split_ascii_whitespace();
+    let id = tokens.next()?.strip_suffix(':')?.to_string();
+    let mut kind = tokens.next()?;
+    let waiting = kind == "->";
+    if waiting {
+        kind = tokens.next()?;
+    }
+    let mandatory = tokens.next()? == "MANDATORY";
+    let mode = tokens.next()?.to_string();
+    let pid = tokens.next()?.parse().ok()?;
+    tokens.next()?;
+    let start = tokens.next()?.parse().ok()?;
+    let end = match tokens.next()? {
+        "EOF" => None,
+        n => Some(n.parse().ok()?),
+    };
+    Some(LockEntry { id, waiting, kind: kind.to_string(), mandatory, mode, pid, start, end })
+}
+
+fn lock_range(lock: &LockEntry) -> String {
+    let end = lock.end.map_or_else(|| "EOF".to_string(), |e| locale::count_text(&e.to_string()));
+    format!("{} to {end}", locale::count_text(&lock.start.to_string()))
+}
+
+fn file_size(path: &str) -> String {
+    if !path.starts_with('/') {
+        return UNKNOWN.to_string();
+    }
+    std::fs::metadata(path).ok().filter(|m| m.is_file()).map_or_else(|| UNKNOWN.to_string(), |m| format_bytes(m.len()))
+}
+
+/// `fdinfo` of every open descriptor, from the process directory or else the helper.
+fn fd_infos(ctx: &DetailCtx<'_>, pid: u32) -> Vec<(u64, String)> {
+    let dir = format!("{pid}/fdinfo");
+    match ctx.fs.list_proc(&dir) {
+        Ok(names) => names
+            .iter()
+            .filter_map(|n| Some((parse_u64(n)?, ctx.fs.read_proc_opt(&format!("{dir}/{n}"))?)))
+            .collect(),
+        Err(_) => ctx
+            .elevated()
+            .and_then(|r| r.proc_fdinfo(ProcKey::new(pid, ctx.starttime)))
+            .map(|list| list.into_iter().map(|(fd, t)| (u64::from(fd), t)).collect())
+            .unwrap_or_default(),
+    }
+}
+
+fn file_locks(ctx: &DetailCtx<'_>, pid: u32) -> DetailBody {
+    let fds = match ctx.fd_targets(pid) {
+        Ok(f) => f,
+        Err(e) => return denied("The file locks", &e),
+    };
+    let paths: HashMap<u64, String> = fds.into_iter().collect();
+    let mut found: Vec<(LockEntry, String)> = Vec::new();
+    for (fd, text) in fd_infos(ctx, pid) {
+        let path = paths.get(&fd).cloned().unwrap_or_else(|| UNKNOWN.to_string());
+        for lock in text.lines().filter(|l| l.starts_with("lock:")).filter_map(parse_lock) {
+            if !found.iter().any(|(l, _)| l.id == lock.id) {
+                found.push((lock, path.clone()));
+            }
+        }
+    }
+    let table_text = ctx.fs.read_proc_opt("locks").unwrap_or_default();
+    for lock in table_text.lines().filter_map(parse_lock) {
+        if lock.pid == i64::from(pid) && !found.iter().any(|(l, _)| l.id == lock.id) {
+            found.push((lock, UNKNOWN.to_string()));
+        }
+    }
+    found.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.start.cmp(&b.0.start)));
+    let rows = found
+        .into_iter()
+        .take(MAX_ROWS)
+        .map(|(lock, path)| {
+            let kind = if lock.waiting { format!("{} (waiting)", lock.kind) } else { lock.kind.clone() };
+            vec![kind, file_size(&path), lock.mode.clone(), if lock.mandatory { "yes" } else { "no" }.to_string(), lock_range(&lock), path]
+        })
+        .collect();
+    table(&["Type", "Size", "Mode", "Mandatory", "Start / End", "Path"], rows)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -570,6 +668,14 @@ mod tests {
         assert_eq!(rows[0], ["Max open files", "1024", "524288", "files"]);
         let DetailBody::Table { rows, .. } = run(&m, DetailSection::Namespaces) else { panic!() };
         assert_eq!(rows.iter().find(|r| r[0] == "net").unwrap()[2], "yes");
+    }
+
+    #[test]
+    fn lock_lines() {
+        let l = parse_lock("3: -> POSIX  MANDATORY  READ 42 08:01:131074 0 1024124").unwrap();
+        assert_eq!((l.waiting, l.mandatory, l.pid, l.end), (true, true, 42, Some(1024124)));
+        assert_eq!(lock_range(&l), "0 to 1,024,124");
+        assert_eq!(parse_lock("lock:\t1: FLOCK  ADVISORY  WRITE 7 08:01:5 0 EOF").unwrap().end, None);
     }
 
     #[test]

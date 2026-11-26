@@ -22,6 +22,10 @@ pub trait PrivilegedReader: Send + Sync {
     /// One `/proc/<pid>/` file of each process. Processes that cannot be read are left out.
     fn proc_files(&self, keys: &[ProcKey], file: ProcFile) -> Vec<(ProcKey, String)>;
     fn proc_fds(&self, key: ProcKey) -> Option<Vec<(u32, String)>>;
+    /// The `fdinfo` text of each open descriptor of a process, as `(fd, text)`.
+    fn proc_fdinfo(&self, key: ProcKey) -> Option<Vec<(u32, String)>>;
+    /// Processes holding each socket, by socket inode, including those the account cannot inspect.
+    fn socket_owners(&self) -> Option<Vec<(u64, Vec<u32>)>>;
     /// A powercap energy counter in microjoules, path relative to `/sys`.
     fn energy_counter(&self, rel: &str) -> Option<u64>;
     fn dmi_table(&self) -> Option<Vec<u8>>;
@@ -298,6 +302,20 @@ impl PrivilegedReader for HelperClient {
     fn proc_fds(&self, key: ProcKey) -> Option<Vec<(u32, String)>> {
         match self.read(Query::ProcFds { target: target(key) })? {
             Response::Fds(f) => Some(f),
+            _ => None,
+        }
+    }
+
+    fn proc_fdinfo(&self, key: ProcKey) -> Option<Vec<(u32, String)>> {
+        match self.read(Query::ProcFdInfo { target: target(key) })? {
+            Response::Fds(f) => Some(f),
+            _ => None,
+        }
+    }
+
+    fn socket_owners(&self) -> Option<Vec<(u64, Vec<u32>)>> {
+        match self.read(Query::SocketOwners)? {
+            Response::Owners(o) => Some(o),
             _ => None,
         }
     }

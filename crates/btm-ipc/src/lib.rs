@@ -13,7 +13,7 @@ use std::io::{self, Read, Write};
 #[cfg(target_os = "linux")]
 pub mod unix;
 
-pub const PROTOCOL_VERSION: u32 = 3;
+pub const PROTOCOL_VERSION: u32 = 4;
 
 pub fn runtime_dir(uid: u32) -> std::path::PathBuf {
     runtime_dir_from(uid, std::env::var_os("XDG_RUNTIME_DIR"))
@@ -131,6 +131,10 @@ pub enum Query {
     /// The raw SMBIOS structure table.
     Dmi,
     Journal(JournalFilter),
+    /// Processes holding each socket, by socket inode.
+    SocketOwners,
+    /// The `fdinfo` text of every open descriptor of one process, as `(fd, text)`.
+    ProcFdInfo { target: Target },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,6 +168,7 @@ pub enum Response {
     Number(u64),
     Dmi(Vec<u8>),
     Journal(JournalBatch),
+    Owners(Vec<(u64, Vec<u32>)>),
 }
 
 /// Characters a unit name may contain.
@@ -235,7 +240,8 @@ impl Query {
             Query::ProcFiles { targets, .. } => {
                 !targets.is_empty() && targets.len() <= MAX_TARGETS && targets.iter().all(valid_target)
             }
-            Query::ProcFds { target } => valid_target(target),
+            Query::ProcFds { target } | Query::ProcFdInfo { target } => valid_target(target),
+            Query::SocketOwners => true,
             Query::EnergyCounter { path } => valid_energy_path(path),
             Query::Dmi => true,
             Query::Journal(filter) => filter.is_valid(),
