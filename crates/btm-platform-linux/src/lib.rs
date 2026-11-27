@@ -44,6 +44,7 @@ pub mod smart;
 pub mod smbios;
 pub mod startup;
 pub mod sysinfo;
+pub mod system_confirm;
 pub mod thermal;
 pub mod users;
 

@@ -230,6 +230,9 @@ impl Platform for LinuxPlatform {
     fn folder_picker(&self) -> Option<Box<dyn FolderPicker>> {
         self.live.then(|| Box::new(crate::folder_picker::LinuxFolderPicker) as Box<dyn FolderPicker>)
     }
+    fn system_confirm(&self) -> Option<Box<dyn SystemConfirm>> {
+        self.live.then(|| Box::new(crate::system_confirm::LinuxSystemConfirm) as Box<dyn SystemConfirm>)
+    }
     fn port_provider(&self) -> Option<Box<dyn PortProvider>> {
         Some(Box::new(LinuxPorts::new(self.fs.clone()).with_privileged(self.reader())))
     }

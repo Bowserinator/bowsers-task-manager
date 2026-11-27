@@ -22,7 +22,7 @@ A better Task Manager for Linux. Rust + Slint (Skia, winit).
   - View logs right inside the task manager
 - Sysinfo tab (basically `fastfetch` inside the app)
 - (Only if your system uses `systemd`) view all recent journal log messages live
-- View container statuses from podman, docker, etc... and start/stop/view logs
+- View container statuses from podman, docker, etc... and start/stop/delete/view logs
   - Note: podman requires the `podman.socket` service to be running to collect info
 - Disk/folder scanner - shows a sunburst chart for quickly seeing how your disk space is being used
 

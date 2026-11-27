@@ -141,6 +141,13 @@ impl ContainerProvider for Provider {
                 }
                 Action::Pause => d.pause_container(&id).await,
                 Action::Resume => d.unpause_container(&id).await,
+                Action::Delete => {
+                    d.remove_container(
+                        &id,
+                        Some(RemoveContainerOptionsBuilder::default().force(true).build()),
+                    )
+                    .await
+                }
             }
         })
     }

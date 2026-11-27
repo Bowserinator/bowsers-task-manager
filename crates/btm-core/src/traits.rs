@@ -312,6 +312,11 @@ pub trait FolderPicker: Send + Sync {
     fn pick_folder(&self, start: Option<&Path>) -> Result<Option<PathBuf>, ActionError>;
 }
 
+pub trait SystemConfirm: Send + Sync {
+    /// Asks with the desktop's own dialog; `None` when none can be shown.
+    fn confirm(&self, title: &str, body: &str, ok_text: &str) -> Option<bool>;
+}
+
 pub trait JournalProvider: Send + Sync {
     fn read(&self, filter: JournalFilter, elevated: bool) -> Result<JournalBatch>;
 }
@@ -364,6 +369,7 @@ pub trait Platform: Send + Sync {
     }
     fn disk_scanner(&self) -> Option<Box<dyn DiskScanProvider>> { None }
     fn folder_picker(&self) -> Option<Box<dyn FolderPicker>> { None }
+    fn system_confirm(&self) -> Option<Box<dyn SystemConfirm>> { None }
     fn app_classifier(&self) -> Box<dyn AppClassifier>;
 
     /// `None` where application icons are not available; rows then show a letter tile.

@@ -50,6 +50,7 @@ pub enum Action {
     Kill,
     Pause,
     Resume,
+    Delete,
 }
 impl Action {
     pub fn label(self) -> &'static str {
@@ -60,6 +61,7 @@ impl Action {
             Self::Kill => "Kill",
             Self::Pause => "Pause",
             Self::Resume => "Resume",
+            Self::Delete => "Delete",
         }
     }
     pub fn allows(self, state: State) -> bool {
@@ -68,6 +70,7 @@ impl Action {
             Self::Stop | Self::Restart | Self::Pause => state == State::Running,
             Self::Kill => matches!(state, State::Running | State::Restarting),
             Self::Resume => state == State::Paused,
+            Self::Delete => state != State::Removing,
         }
     }
 }

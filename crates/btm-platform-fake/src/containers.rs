@@ -49,9 +49,8 @@ impl ContainerProvider for FakeContainers {
     fn set_visible(&self, _: bool) {}
     fn perform(&self, row: &Container, action: Action, _: i32) -> Result<(), ActionError> {
         let mut listing = self.0.lock().unwrap();
-        let Some(target) = Arc::make_mut(&mut listing.rows)
-            .iter_mut()
-            .find(|r| r.key == row.key && action.allows(r.state))
+        let rows = Arc::make_mut(&mut listing.rows);
+        let Some(index) = rows.iter().position(|r| r.key == row.key && action.allows(r.state))
         else {
             return Err(ActionError::new(
                 action.label(),
@@ -60,6 +59,11 @@ impl ContainerProvider for FakeContainers {
                 "The container is not in the required state.",
             ));
         };
+        if action == Action::Delete {
+            rows.remove(index);
+            return Ok(());
+        }
+        let target = &mut rows[index];
         target.state = match action {
             Action::Stop | Action::Kill => State::Exited,
             Action::Pause => State::Paused,

@@ -47,6 +47,7 @@ enum ResultData {
     Logs(String),
     Config(Vec<(String, String)>),
     Action,
+    Confirm(Batch, String),
 }
 type JobResult = Result<ResultData, ErrorView>;
 
@@ -389,6 +390,15 @@ fn open_menu(ui: &MainWindow, st: &mut State, i: usize, x: f32, y: f32) {
         }
         items.push(item);
     }
+    if !group {
+        items.push(Item::sep());
+        let label = if many { "Delete containers" } else { "Delete container" };
+        let mut item = Item::action("container.delete", label);
+        if !rows.iter().any(|r| Action::Delete.allows(r.state)) {
+            item = item.disabled("No container can be deleted.");
+        }
+        items.push(item);
+    }
     st.containers.context = chosen;
     refresh(ui, st);
     st.ctx_target = CtxTarget::None;
@@ -430,6 +440,7 @@ pub fn context_action(ui: &MainWindow, st: &mut State, id: &str) {
                 config(ui, st, row);
             }
         }
+        "delete" if chosen.iter().all(|t| matches!(t, Target::Row(_))) => request_delete(ui, st, rows),
         _ => {
             let Some(action) = id.parse::<usize>().ok().and_then(|i| ACTIONS.get(i)).copied()
             else {
@@ -490,22 +501,55 @@ pub fn act(ui: &MainWindow, st: &mut State, row: Container, action: Action) {
 
 fn perform(ui: &MainWindow, st: &mut State, (rows, action): Batch) {
     let timeout = st.settings.container_stop_timeout;
+    work(ui, st, move |p| run_batch(&*p, rows, action, timeout));
+}
+
+fn run_batch(p: &dyn ContainerProvider, rows: Vec<Container>, action: Action, timeout: i32) -> JobResult {
+    let results = p.perform_many(&rows, action, timeout);
+    p.refresh();
+    let failures: Vec<_> = rows
+        .iter()
+        .zip(results)
+        .filter_map(|(r, result)| result.err().map(|e| (r.name.clone(), e)))
+        .collect();
+    if failures.is_empty() {
+        return Ok(ResultData::Action);
+    }
+    let verb = action.label().to_lowercase();
+    if rows.len() == 1 {
+        Err(error_view(&verb, &failures[0].0, "", &failures[0].1))
+    } else {
+        Err(batch_error_view(&verb, "containers", rows.len(), &failures))
+    }
+}
+
+/// Confirms with the desktop's dialog when there is one, otherwise with the in-app dialog.
+fn request_delete(ui: &MainWindow, st: &mut State, mut rows: Vec<Container>) {
+    rows.retain(|r| Action::Delete.allows(r.state));
+    if rows.is_empty() {
+        return;
+    }
+    let (title, subject) = match rows.as_slice() {
+        [only] => ("Delete container", format!("{}/{}", only.runtime.label(), only.name)),
+        _ => ("Delete containers", format!("{} containers", rows.len())),
+    };
+    let mut body = format!("Permanently delete {subject}? This cannot be undone.");
+    let live = [ContainerState::Running, ContainerState::Paused, ContainerState::Restarting];
+    if rows.iter().any(|r| live.contains(&r.state)) {
+        body.push_str("\nContainers that are still running will be stopped.");
+    }
+    let timeout = st.settings.container_stop_timeout;
+    let Some(confirm) = st.backend.confirm.clone() else {
+        st.containers.pending = Some((rows, Action::Delete));
+        show_confirm(ui, title, &body, "Delete");
+        return;
+    };
     work(ui, st, move |p| {
-        let results = p.perform_many(&rows, action, timeout);
-        p.refresh();
-        let failures: Vec<_> = rows
-            .iter()
-            .zip(results)
-            .filter_map(|(r, result)| result.err().map(|e| (r.name.clone(), e)))
-            .collect();
-        if failures.is_empty() {
-            return Ok(ResultData::Action);
-        }
-        let verb = action.label().to_lowercase();
-        if rows.len() == 1 {
-            Err(error_view(&verb, &failures[0].0, "", &failures[0].1))
-        } else {
-            Err(batch_error_view(&verb, "containers", rows.len(), &failures))
+        let answer = confirm.confirm(title, &body, "Delete");
+        match answer {
+            Some(true) => run_batch(&*p, rows, Action::Delete, timeout),
+            Some(false) => Ok(ResultData::Action),
+            None => Ok(ResultData::Confirm((rows, Action::Delete), body)),
         }
     });
 }
@@ -664,6 +708,11 @@ pub fn wire(ui: &MainWindow, st: &Shared) {
                         .collect(),
                 )),
             Some(Ok(ResultData::Action)) => s.handle.refresh_now(),
+            Some(Ok(ResultData::Confirm(batch, body))) => {
+                let title = if batch.0.len() == 1 { "Delete container" } else { "Delete containers" };
+                s.containers.pending = Some(batch);
+                show_confirm(&ui, title, &body, "Delete");
+            }
             Some(Err(err)) => {
                 s.handle.refresh_now();
                 crate::dialogs_ui::show_error(&ui, &mut s, err);
