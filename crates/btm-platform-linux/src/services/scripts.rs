@@ -197,6 +197,16 @@ impl ServiceProvider for Scripts {
         }
         actions
     }
+    fn config_path(&self, s: &ServiceInfo) -> Option<String> {
+        if !btm_ipc::valid_service_name(btm_ipc::ServiceBackendId::SysV, &s.name) { return None; }
+        let path = if self.id == Id::Runit {
+            let active = self.runit_dir(s.scope).map(|d| d.join(&s.name)).filter(|p| p.join("run").is_file());
+            active.or_else(|| self.runit_definitions(&s.name).next())?
+        } else {
+            Some(Path::new("/etc/init.d").join(&s.name)).filter(|p| p.is_file())?
+        };
+        path.to_str().map(str::to_string)
+    }
     fn needs_admin(&self, s: &ServiceInfo, a: A) -> bool { s.scope == Scope::System && a != A::ViewLogs }
     fn perform(&self, s: &ServiceInfo, a: A, auth: &dyn PrivilegeBroker) -> Result<(), ActionError> {
         let name = s.name.as_str();

@@ -225,6 +225,11 @@ impl ServiceProvider for SystemdServices {
         }
     }
 
+    fn config_path(&self, s: &ServiceInfo) -> Option<String> {
+        let out = self.systemctl(s.scope, &["show", s.name.as_str(), "-p", "FragmentPath"]).ok()?;
+        out.stdout.lines().find_map(|l| l.strip_prefix("FragmentPath=")).map(str::trim).filter(|p| !p.is_empty()).map(str::to_string)
+    }
+
     fn logs(&self, s: &ServiceInfo, lines: usize) -> Result<String, ActionError> {
         let mut args = vec!["--no-pager".to_string(), "-u".to_string(), s.name.clone(), "-n".to_string(), lines.to_string()];
         if s.scope == ServiceScope::User {

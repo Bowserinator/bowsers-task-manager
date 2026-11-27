@@ -83,6 +83,9 @@ impl ServiceProvider for FakeServices {
         }
         Ok(())
     }
+    fn config_path(&self, s: &ServiceInfo) -> Option<String> {
+        Some(if self.reduced { format!("/etc/init.d/{}", s.name) } else { format!("/etc/systemd/system/{}", s.name) })
+    }
     fn logs(&self, s: &ServiceInfo, lines: usize) -> Result<String, ActionError> {
         let unit = s.name.trim_end_matches(".service");
         let text = (0..lines.min(60))

@@ -619,6 +619,22 @@ pub fn go_to_process(ui: &MainWindow, st: &mut State, pid: Option<u32>) {
     }
 }
 
+fn show_service(ui: &MainWindow, st: &mut State, s: &ServiceInfo) {
+    st.services.scope = s.scope;
+    st.services.select(Some(crate::listviews::service_key(s)));
+    select_tab(ui, st, Tab::Services);
+    pages::refresh_services(ui, st);
+    pages::reveal_selection(ui, st);
+}
+
+pub fn go_to_journal_service(ui: &MainWindow, st: &mut State) {
+    let Some(row) = st.models.journal.row_data(ui.get_journal_selected_row() as usize) else { return };
+    match pages::service_of_journal(st, row.pid.as_str(), row.source.as_str()) {
+        Some(s) => show_service(ui, st, &s),
+        None => show_modal(ui, "Go to service", "The service for this entry is not available."),
+    }
+}
+
 /// How many of the most recent journal lines the log dialog shows.
 pub(crate) const LOG_LINES: usize = 300;
 
@@ -646,6 +662,13 @@ fn service_action(ui: &MainWindow, st: &mut State, key: &str, rest: &str) {
     }
     if rest == "search" {
         open_target(ui, st, "Search online", &crate::util::search_url(st.settings.search_engine, &info.name));
+        return;
+    }
+    if rest == "copypath" {
+        match st.backend.services.as_ref().and_then(|p| p.config_path(&info)) {
+            Some(path) => ui.invoke_copy_to_clipboard(ss(&path)),
+            None => show_modal(ui, "Copy config path", "The service has no configuration file."),
+        }
         return;
     }
     let Some(a) = parse_action(rest) else { return };
@@ -810,10 +833,7 @@ pub fn context_action(ui: &MainWindow, st: &mut State, id: &str) {
         "search" => open_target(ui, st, "Search online", &crate::util::search_url(st.settings.search_engine, &row.name)),
         "service" => {
             if let Some(s) = pages::effective_services(st).into_iter().find(|s| s.pid == Some(row.key.pid)) {
-                st.services.scope = s.scope;
-                st.services.select(Some(crate::listviews::service_key(&s)));
-                select_tab(ui, st, Tab::Services);
-                pages::refresh_services(ui, st);
+                show_service(ui, st, &s);
             }
         }
         other => {

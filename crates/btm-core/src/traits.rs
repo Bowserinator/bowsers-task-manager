@@ -212,6 +212,8 @@ pub trait ServiceProvider: Send + Sync {
     fn watch(&self, tx: crossbeam_free::Sender<ServiceEvent>);
     fn actions(&self, s: &ServiceInfo) -> Vec<ServiceAction>;
     fn perform(&self, s: &ServiceInfo, a: ServiceAction, auth: &dyn PrivilegeBroker) -> Result<(), ActionError>;
+    /// The file or directory that defines the service, if it has one.
+    fn config_path(&self, _s: &ServiceInfo) -> Option<String> { None }
     /// The most recent `lines` log lines of the unit.
     fn logs(&self, _s: &ServiceInfo, _lines: usize) -> Result<String, ActionError> {
         Err(ActionError::new("logs", None, None, "logs are not available for this service manager"))

@@ -652,6 +652,18 @@ pub fn service_of(st: &State, row: &ProcessRow) -> Option<ServiceInfo> {
     services.into_iter().find(|s| s.name == unit)
 }
 
+/// The service a journal entry was logged by, found from its process or else its source name.
+pub fn service_of_journal(st: &State, pid: &str, source: &str) -> Option<ServiceInfo> {
+    let process = pid.parse::<u32>().ok().and_then(|pid| st.snap.processes.rows.iter().find(|r| r.key.pid == pid));
+    if let Some(s) = process.and_then(|row| service_of(st, row)) {
+        return Some(s);
+    }
+    if source.is_empty() {
+        return None;
+    }
+    effective_services(st).into_iter().find(|s| s.name == source || s.name.strip_suffix(".service") == Some(source))
+}
+
 /// The container whose control group holds the process.
 pub fn container_of(st: &State, row: &ProcessRow) -> Option<btm_core::container_tree::Container> {
     let cgroup = std::fs::read_to_string(format!("/proc/{}/cgroup", row.key.pid)).ok()?;
@@ -784,12 +796,14 @@ fn service_menu(st: &State, s: &ServiceInfo) -> Vec<Item> {
     };
     let multi = st.services.selected_keys().len() > 1;
     let single = |i: Item| if multi { i.disabled("Select a single service") } else { i };
+    let path = Item::action("svc.copypath", "Copy config path");
+    let path = if multi || provider.config_path(s).is_some() { path } else { path.disabled("The service has no configuration file") };
     let go = Item::action("svc.go", "Go to details");
     let go = if s.pid.is_some() { go } else { go.disabled("The service has no running process") };
     let mut items: Vec<_> = [A::Start, A::Stop, A::Restart, A::Reload].into_iter().filter(|a| caps.actions.contains(a)).map(item).collect();
     let boot: Vec<_> = [A::Enable, A::Disable, A::Mask, A::Unmask].into_iter().filter(|a| caps.actions.contains(a)).map(item).collect();
     if !boot.is_empty() { items.push(Item::sep()); items.extend(boot); }
-    items.extend([Item::sep(), single(go), single(Item::action("svc.search", "Search online"))]);
+    items.extend([Item::sep(), single(path), single(go), single(Item::action("svc.search", "Search online"))]);
     if caps.logs { items.push(single(item(A::ViewLogs))); }
     items
 }
@@ -1059,6 +1073,8 @@ pub fn wire(ui: &MainWindow, state: &Shared) {
             Item::action("journal.row", "Copy row"),
             Item::action("journal.message", "Copy message"),
             pid,
+            Item::sep(),
+            Item::action("journal.service", "Go to service"),
         ], x, y);
     });
     // ---- Processes ----
@@ -1460,7 +1476,11 @@ pub fn page_context_action(ui: &MainWindow, st: &mut State, id: &str) -> bool {
     }
     if let Some(field) = id.strip_prefix("journal.") {
         if st.ctx_target == CtxTarget::Journal {
-            crate::journal::copy_entry(ui, st, field);
+            if field == "service" {
+                dialogs_ui::go_to_journal_service(ui, st);
+            } else {
+                crate::journal::copy_entry(ui, st, field);
+            }
         }
         return true;
     }
