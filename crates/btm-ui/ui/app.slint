@@ -169,6 +169,7 @@ export component MainWindow inherits Window {
     in property <string> det-placeholder;
     in property <bool> det-can-auth: false;
     in property <bool> det-searchable: false;
+    in property <bool> det-gone: false;
     in-out property <string> det-search;
     in property <string> logs-text;
 
@@ -704,6 +705,7 @@ export component MainWindow inherits Window {
         placeholder: root.det-placeholder;
         can-authenticate: root.det-can-auth;
         searchable: root.det-searchable;
+        gone: root.det-gone;
         search-text <=> root.det-search;
         section-selected(i) => { root.det-section-selected(i); }
         search-edited(t) => { root.det-search-edited(t); }

@@ -1,6 +1,6 @@
 //! Dialogs and actions: confirmation, error, priority, affinity, signal picker, details, logs,
 //! plus the context-menu actions that trigger them.
-use crate::app::{begin_authentication, push_demand, select_tab, show_confirm, show_modal, CtxTarget, DetailsState, Pending, RetryAction, Shared, State, DETAIL_SECTIONS};
+use crate::app::{begin_authentication, push_demand, select_tab, show_confirm, show_modal, CtxTarget, DetailsState, LastKnown, Pending, RetryAction, Shared, State, DETAIL_SECTIONS};
 use crate::dialogs::*;
 use crate::listviews::{action_label, apply_action, parse_action};
 use crate::pages::{self, sync_model};
@@ -38,6 +38,14 @@ pub fn is_context_action(id: &str) -> bool {
 
 fn label_of(r: &ProcessRow) -> String {
     format!("{} (PID {})", if r.name.is_empty() { "process" } else { r.name.as_str() }, r.key.pid)
+}
+
+fn details_title(name: &str, pid: u32, gone: bool) -> String {
+    if gone {
+        format!("Details: {name} (PID: PID NO LONGER EXISTS)")
+    } else {
+        format!("Details: {name} (PID {pid})")
+    }
 }
 
 fn descendants(rows: &[ProcessRow], pid: u32) -> std::collections::HashSet<u32> {
@@ -360,12 +368,24 @@ pub fn run_retry(ui: &MainWindow, st: &mut State, action: RetryAction) {
 
 pub fn open_details(ui: &MainWindow, st: &mut State, key: ProcKey) {
     let Some(row) = pages::row_for(st, key) else { return };
-    st.details = Some(DetailsState { key, section: 0, search: String::new(), shown: vec![], titles: vec![], col_widths: vec![] });
+    let name = if row.name.is_empty() { "process".to_string() } else { row.name.clone() };
+    st.details = Some(DetailsState {
+        key,
+        section: 0,
+        search: String::new(),
+        shown: vec![],
+        titles: vec![],
+        col_widths: vec![],
+        name: name.clone(),
+        gone: false,
+        last: Default::default(),
+    });
     st.prev_det.clear();
     while st.models.det_rows.row_count() > 0 {
         st.models.det_rows.remove(st.models.det_rows.row_count() - 1);
     }
-    ui.set_dialog_title(ss(&format!("Details: {}", label_of(&row))));
+    ui.set_dialog_title(ss(&details_title(&name, key.pid, false)));
+    ui.set_det_gone(false);
     ui.set_det_sections(vec_model(DETAIL_SECTIONS.iter().map(|(_, l)| ss(l)).collect()));
     ui.set_det_section(0);
     ui.set_det_search(SharedString::default());
@@ -389,10 +409,20 @@ pub fn refresh_details(ui: &MainWindow, st: &mut State) {
     let mut columns: Vec<String> = vec![];
     let mut muted: Vec<bool> = vec![];
     let (mut kind, mut placeholder, mut can_auth) = (0, String::new(), false);
+    let mut gone = false;
     match res.into_iter().next().map(|s| s.body) {
         None => {
-            kind = 2;
-            placeholder = "The process no longer exists.".into();
+            gone = true;
+            let last = st.details.as_ref().and_then(|d| d.last.get(&section)).cloned();
+            if let Some(last) = last {
+                kind = last.kind;
+                columns = last.columns;
+                rows = last.rows;
+                muted = last.muted;
+            } else {
+                kind = 2;
+                placeholder = "The process no longer exists.".into();
+            }
         }
         Some(DetailBody::Fields(f)) => {
             rows = f.into_iter().map(|(k, v)| vec![k, v]).collect();
@@ -424,6 +454,11 @@ pub fn refresh_details(ui: &MainWindow, st: &mut State) {
         Some(DetailBody::Unavailable(msg)) => {
             kind = 2;
             placeholder = format!("Not available: {msg}");
+        }
+    }
+    if !gone && kind != 2 {
+        if let Some(d) = &mut st.details {
+            d.last.insert(section, LastKnown { kind, columns: columns.clone(), rows: rows.clone(), muted: muted.clone() });
         }
     }
     if !search.is_empty() {
@@ -463,8 +498,13 @@ pub fn refresh_details(ui: &MainWindow, st: &mut State) {
     ui.set_det_placeholder(ss(&placeholder));
     ui.set_det_can_auth(can_auth);
     ui.set_det_searchable(sec == btm_core::demand::DetailSection::Environment);
+    ui.set_det_gone(gone);
     if let Some(d) = &mut st.details {
         d.shown = rows;
+        if d.gone != gone {
+            d.gone = gone;
+            ui.set_dialog_title(ss(&details_title(&d.name, d.key.pid, gone)));
+        }
     }
 }
 

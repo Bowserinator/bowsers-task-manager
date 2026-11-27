@@ -70,6 +70,18 @@ pub struct DetailsState {
     /// Column titles the current widths were chosen for.
     pub titles: Vec<String>,
     pub col_widths: Vec<f32>,
+    pub name: String,
+    pub gone: bool,
+    /// Last table collected for each section while the process still existed.
+    pub last: std::collections::HashMap<usize, LastKnown>,
+}
+
+#[derive(Clone)]
+pub struct LastKnown {
+    pub kind: i32,
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<String>>,
+    pub muted: Vec<bool>,
 }
 
 pub const DETAIL_SECTIONS: [(DetailSection, &str); 11] = [

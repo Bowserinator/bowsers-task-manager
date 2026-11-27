@@ -21,6 +21,8 @@ export component DetailsDialog inherits DialogFrame {
     in property <string> placeholder;
     in property <bool> can-authenticate: false;
     in property <bool> searchable: false;
+    // The process has exited; the table shows its last known values.
+    in property <bool> gone: false;
     in-out property <string> search-text;
     callback section-selected(int);
     callback search-edited(string);
@@ -158,7 +160,7 @@ export component DetailsDialog inherits DialogFrame {
                                                                 last: ci == row.length - 1;
                                                                 vertical-padding: 2px;
                                                                 col-width: root.col-widths[ci];
-                                                                text-color: root.muted-rows[ri] ? Theme.text-disabled : root.body-kind == 0 && ci == 0 ? Theme.text-secondary : Theme.text;
+                                                                text-color: root.gone ? Theme.status-failed : root.muted-rows[ri] ? Theme.text-disabled : root.body-kind == 0 && ci == 0 ? Theme.text-secondary : Theme.text;
                                                                 italic: root.muted-rows[ri];
                                                             }
                                                         }
