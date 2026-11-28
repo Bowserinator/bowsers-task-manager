@@ -1,9 +1,11 @@
-//! Startup and Services tab view-models: sorting, filtering, selection and per-state actions. Pure.
+//! Startup, Services and Crontab tab view-models: sorting, filtering, selection and per-state actions. Pure.
 use crate::selection::Selection;
 use crate::util::{icon_letter, name_tint};
+use btm_core::cron::CronEntry;
 use btm_core::providers::{ServiceAction, ServiceCaps, ServiceInfo, ServiceScope, ServiceState, StartupEntry, StartupType};
 use btm_store::ColumnPref;
 use std::cmp::Ordering;
+use std::collections::{HashMap, HashSet};
 use std::ops::{Deref, DerefMut};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -383,6 +385,129 @@ pub fn parse_action(id: &str) -> Option<ServiceAction> {
     .find(|a| action_id(*a) == id)
 }
 
+// ---- Crontab ----------------------------------------------------------------------------------
+
+pub const CRON_VIEW: &str = "crontab";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct CronLine {
+    pub key: String,
+    pub user: String,
+    pub schedule: String,
+    pub command: String,
+    /// What the schedule means in words; empty when there is nothing to explain.
+    pub tip: String,
+    pub selected: bool,
+}
+
+struct CronItem {
+    key: String,
+    entry: CronEntry,
+    tip: String,
+}
+
+pub struct CronView {
+    pub filter: String,
+    pub search_open: bool,
+    pub sort: (usize, Dir),
+    selection: Selection<String>,
+    pub cols: ColumnWidths,
+    items: Vec<CronItem>,
+}
+
+impl Default for CronView {
+    fn default() -> Self {
+        CronView {
+            filter: String::new(),
+            search_open: false,
+            sort: (0, Dir::Asc),
+            selection: Selection::default(),
+            cols: ColumnWidths::new(&["user", "schedule", "command"], &[125.0, 125.0, 300.0]),
+            items: Vec::new(),
+        }
+    }
+}
+
+impl Deref for CronView {
+    type Target = Selection<String>;
+    fn deref(&self) -> &Selection<String> {
+        &self.selection
+    }
+}
+
+impl DerefMut for CronView {
+    fn deref_mut(&mut self) -> &mut Selection<String> {
+        &mut self.selection
+    }
+}
+
+impl CronView {
+    pub fn click_header(&mut self, col: usize) {
+        self.sort = clicked(self.sort, col);
+    }
+    pub fn sort_marks(&self) -> Vec<i32> {
+        sorts(self.sort, 3)
+    }
+
+    /// Replaces the entries. Identical entries get distinct keys so each can be selected.
+    pub fn set_entries(&mut self, entries: Vec<CronEntry>) {
+        let mut seen: HashMap<(String, String, String), usize> = HashMap::new();
+        self.items = entries
+            .into_iter()
+            .map(|entry| {
+                let n = seen.entry((entry.user.clone(), entry.schedule.clone(), entry.command.clone())).or_insert(0);
+                *n += 1;
+                let key = format!("{}\t{}\t{}\t{n}", entry.user, entry.schedule, entry.command);
+                let tip = btm_core::cron::describe(&entry.schedule).unwrap_or_default();
+                CronItem { key, entry, tip }
+            })
+            .collect();
+        let live: HashSet<String> = self.items.iter().map(|i| i.key.clone()).collect();
+        self.selection.retain_live(&live);
+    }
+
+    pub fn clear(&mut self) {
+        self.set_entries(Vec::new());
+    }
+
+    pub fn lines(&self) -> Vec<CronLine> {
+        let q = self.filter.trim().to_lowercase();
+        let mut v: Vec<&CronItem> = self
+            .items
+            .iter()
+            .filter(|i| {
+                let e = &i.entry;
+                q.is_empty() || [&e.user, &e.schedule, &e.command].into_iter().any(|f| crate::util::contains_folded(f, &q))
+            })
+            .collect();
+        let (col, dir) = self.sort;
+        v.sort_by_cached_key(|i| {
+            let e = &i.entry;
+            dir.key(match col {
+                0 => e.user.to_lowercase(),
+                1 => e.schedule.to_lowercase(),
+                _ => e.command.to_lowercase(),
+            })
+        });
+        v.into_iter()
+            .map(|i| CronLine {
+                key: i.key.clone(),
+                user: i.entry.user.clone(),
+                schedule: i.entry.schedule.clone(),
+                command: i.entry.command.clone(),
+                tip: i.tip.clone(),
+                selected: self.selection.is_selected(&i.key),
+            })
+            .collect()
+    }
+
+    /// The selected entries, in the order shown.
+    pub fn selected_entries(&self) -> Vec<CronEntry> {
+        let keys = self.selection.selected_keys();
+        keys.iter().filter_map(|k| self.items.iter().find(|i| i.key == *k)).map(|i| i.entry.clone()).collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -394,6 +519,32 @@ mod tests {
 
     fn entry(name: &str, en: bool) -> StartupEntry {
         StartupEntry { name: name.into(), source: StartupSource::XdgUser, enabled: en, command: format!("/bin/{name}"), path: format!("/p/{name}") }
+    }
+
+    fn cron(user: &str, schedule: &str, command: &str) -> CronEntry {
+        CronEntry { user: user.into(), schedule: schedule.into(), command: command.into() }
+    }
+
+    #[test]
+    fn crontab_filter_sort_and_selection() {
+        let mut v = CronView::default();
+        v.set_entries(vec![cron("bob", "@reboot", "start"), cron("alice", "0 9 * * *", "backup"), cron("alice", "0 9 * * *", "backup"), cron("alice", "5 * * * *", "Sync")]);
+        let lines = v.lines();
+        assert_eq!(lines.iter().map(|l| l.command.as_str()).collect::<Vec<_>>(), ["backup", "backup", "Sync", "start"]);
+        assert_ne!(lines[0].key, lines[1].key);
+        assert!(lines[0].tip.len() > 0 && lines[3].tip.is_empty());
+        v.click_header(2);
+        assert_eq!(v.lines().iter().map(|l| l.command.as_str()).collect::<Vec<_>>(), ["backup", "backup", "start", "Sync"]);
+        v.filter = "SYNC".into();
+        assert_eq!(v.lines().len(), 1);
+        v.filter.clear();
+        v.sort = (0, Dir::Asc);
+        let keys: Vec<String> = v.lines().iter().map(|l| l.key.clone()).collect();
+        v.set_rows(keys.iter().map(|k| crate::selection::Vis { key: Some(k.clone()), group: None, hidden: Vec::new(), depth: 0, has_children: false, expanded: false }).collect());
+        v.click(keys[1].clone(), false, false);
+        v.click(keys[3].clone(), true, false);
+        assert_eq!(v.selected_entries(), [cron("alice", "0 9 * * *", "backup"), cron("bob", "@reboot", "start")]);
+        assert!(v.lines()[1].selected && !v.lines()[0].selected);
     }
 
     #[test]

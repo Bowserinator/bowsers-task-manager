@@ -2,8 +2,10 @@
 //!
 //! the helper executes a closed allow-list of typed operations; there is
 //! no generic "run this" request.
+use btm_core::cron::CronFile;
 use btm_core::journal::{JournalBatch, JournalFilter};
 
+pub mod cron;
 #[cfg(feature = "systemd-journal")]
 pub mod journal;
 use serde::de::DeserializeOwned;
@@ -13,7 +15,7 @@ use std::io::{self, Read, Write};
 #[cfg(target_os = "linux")]
 pub mod unix;
 
-pub const PROTOCOL_VERSION: u32 = 4;
+pub const PROTOCOL_VERSION: u32 = 5;
 
 pub fn runtime_dir(uid: u32) -> std::path::PathBuf {
     runtime_dir_from(uid, std::env::var_os("XDG_RUNTIME_DIR"))
@@ -131,6 +133,8 @@ pub enum Query {
     /// The raw SMBIOS structure table.
     Dmi,
     Journal(JournalFilter),
+    /// The crontab of every user.
+    Crontabs,
     /// Processes holding each socket, by socket inode.
     SocketOwners,
     /// The `fdinfo` text of every open descriptor of one process, as `(fd, text)`.
@@ -168,6 +172,7 @@ pub enum Response {
     Number(u64),
     Dmi(Vec<u8>),
     Journal(JournalBatch),
+    Crontabs(Vec<CronFile>),
     Owners(Vec<(u64, Vec<u32>)>),
 }
 
@@ -243,7 +248,7 @@ impl Query {
             Query::ProcFds { target } | Query::ProcFdInfo { target } => valid_target(target),
             Query::SocketOwners => true,
             Query::EnergyCounter { path } => valid_energy_path(path),
-            Query::Dmi => true,
+            Query::Dmi | Query::Crontabs => true,
             Query::Journal(filter) => filter.is_valid(),
         };
         if ok {

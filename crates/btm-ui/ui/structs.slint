@@ -20,6 +20,15 @@ export struct AppIconData {
     has-image: bool,
 }
 
+export struct CronRow {
+    key: string,
+    user: string,
+    schedule: string,
+    command: string,
+    tip: string,
+    selected: bool,
+}
+
 export struct JournalRow {
     timestamp: string,
     priority: int,

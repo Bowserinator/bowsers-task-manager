@@ -506,6 +506,8 @@ export component TipBubble inherits Rectangle {
     in property <bool> hovered: false;
     // Width of the window, so the bubble never leaves it.
     in property <length> bound-width: 900px;
+    // Where the bubble sits relative to this element; negative places it above.
+    in property <length> offset-y: 22px;
     property <bool> shown: false;
     background: transparent;
     width: 0px;
@@ -522,7 +524,7 @@ export component TipBubble inherits Rectangle {
         triggered => { root.shown = root.hovered; }
     }
     if root.shown && root.hovered : Rectangle {
-        y: 22px;
+        y: root.offset-y;
         x: min(0px, root.bound-width - root.absolute-position.x - self.width - 4px);
         width: lbl.preferred-width + 14px;
         height: 22px;

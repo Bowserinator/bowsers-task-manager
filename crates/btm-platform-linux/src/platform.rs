@@ -220,6 +220,10 @@ impl Platform for LinuxPlatform {
         })
     }
 
+    fn cron_provider(&self) -> Option<Arc<dyn CronProvider>> {
+        self.live.then(|| Arc::new(crate::cron::LinuxCron { helper: self.helper.clone(), euid: self.euid }) as Arc<dyn CronProvider>)
+    }
+
     fn startup_provider(&self) -> Option<Box<dyn StartupProvider>> {
         self.live.then(|| Box::new(XdgStartup::system().with_systemd(self.services.as_ref().is_some_and(Selection::is_systemd))) as Box<dyn StartupProvider>)
     }

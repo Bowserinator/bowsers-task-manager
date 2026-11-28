@@ -323,6 +323,11 @@ pub trait JournalProvider: Send + Sync {
     fn read(&self, filter: JournalFilter, elevated: bool) -> Result<JournalBatch>;
 }
 
+pub trait CronProvider: Send + Sync {
+    /// Every crontab entry the caller may see; `elevated` adds those of other users.
+    fn read(&self, elevated: bool) -> Result<Vec<crate::cron::CronEntry>>;
+}
+
 pub trait ContainerProvider: Send + Sync {
     fn listing(&self) -> crate::container_tree::Listing;
     fn refresh(&self);
@@ -358,6 +363,10 @@ pub trait Platform: Send + Sync {
     fn container_provider(&self) -> Option<Arc<dyn ContainerProvider>> { None }
     /// `None` hides the Systemd tab.
     fn journal_provider(&self) -> Option<std::sync::Arc<dyn JournalProvider>> {
+        None
+    }
+    /// `None` hides the Crontab tab.
+    fn cron_provider(&self) -> Option<std::sync::Arc<dyn CronProvider>> {
         None
     }
     fn startup_provider(&self) -> Option<Box<dyn StartupProvider>>;

@@ -286,6 +286,7 @@ impl Executor {
                 let _ = filter;
                 failed(ErrorCode::Unsupported, None, "The system journal is not available.")
             }
+            Query::Crontabs => Response::Crontabs(btm_ipc::cron::read_spool()),
             Query::Dmi => {
                 let mut bytes = Vec::new();
                 let read = std::fs::File::open("/sys/firmware/dmi/tables/DMI")

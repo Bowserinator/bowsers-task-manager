@@ -41,6 +41,7 @@ pub enum CtxTarget {
     Startup(String),
     Service(String),
     Journal,
+    Cron,
     Header(Col),
 }
 
@@ -115,6 +116,7 @@ pub struct Models {
     pub startup: Rc<VecModel<crate::StartupRow>>,
     pub services: Rc<VecModel<crate::ServiceRow>>,
     pub journal: Rc<VecModel<crate::JournalRow>>,
+    pub cron: Rc<VecModel<crate::CronRow>>,
     pub affinity: Rc<VecModel<crate::AffinityCpu>>,
     pub err_rows: Rc<VecModel<crate::ErrRow>>,
     pub det_rows: Rc<VecModel<ModelRc<SharedString>>>,
@@ -137,6 +139,7 @@ impl Models {
             startup: Rc::new(VecModel::default()),
             services: Rc::new(VecModel::default()),
             journal: Rc::new(VecModel::default()),
+            cron: Rc::new(VecModel::default()),
             affinity: Rc::new(VecModel::default()),
             err_rows: Rc::new(VecModel::default()),
             det_rows: Rc::new(VecModel::default()),
@@ -185,6 +188,8 @@ pub struct State {
     pub journal: crate::journal::JournalView,
     pub disk: crate::diskview::DiskView,
     pub containers: crate::containerview::ContainerView,
+    pub cron: crate::listviews::CronView,
+    pub cron_load: crate::cronview::CronLoad,
     pub startup_overrides: HashMap<String, bool>,
     pub service_overrides: HashMap<String, ServiceInfo>,
     pub search_open: bool,
@@ -276,6 +281,8 @@ impl State {
             journal: crate::journal::JournalView::default(),
             disk: crate::diskview::DiskView::default(),
             containers: crate::containerview::ContainerView::default(),
+            cron: crate::listviews::CronView::default(),
+            cron_load: crate::cronview::CronLoad::default(),
             startup_overrides: HashMap::new(),
             service_overrides: HashMap::new(),
             search_open: false,
@@ -602,6 +609,8 @@ fn switch_mode(ui: &MainWindow, st: &mut State) {
 fn refresh_now(ui: &MainWindow, st: &mut State) {
     if crate::journal::visible(st) {
         crate::journal::refresh(ui, st, true);
+    } else if crate::cronview::visible(st) {
+        crate::cronview::refresh(ui, st, true);
     } else {
         st.handle.refresh_now();
     }
@@ -686,6 +695,7 @@ pub fn wire(ui: &MainWindow, state: &Shared) -> Vec<Timer> {
         ui.set_startup_rows(ModelRc::from(st.models.startup.clone()));
         ui.set_services_rows(ModelRc::from(st.models.services.clone()));
         ui.set_journal_rows(ModelRc::from(st.models.journal.clone()));
+        ui.set_cron_rows(ModelRc::from(st.models.cron.clone()));
         ui.set_journal_levels(pages::vec_model(btm_core::journal::JournalFilter::LEVELS.map(SharedString::from).to_vec()));
         ui.set_journal_ranges(pages::vec_model(btm_core::journal::JournalFilter::HOURS.map(|h| format!("{h}h").into()).to_vec()));
         ui.set_affinity_cpus(ModelRc::from(st.models.affinity.clone()));
@@ -922,6 +932,7 @@ pub fn wire(ui: &MainWindow, state: &Shared) -> Vec<Timer> {
             };
             ui.set_storage_status(storage.into());
             crate::journal::refresh(&ui, &mut st, false);
+            crate::cronview::refresh(&ui, &mut st, false);
             if !ui.get_updates_paused() {
                 crate::containerview::refresh_if_changed(&ui, &mut st);
             }

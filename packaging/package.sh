@@ -37,7 +37,7 @@ mkdir -p "$stage" "$out"
 install -Dm755 target/release/bowsers_task_manager "$stage/usr/bin/bowsers_task_manager"
 install -Dm755 target/release/btm-cli "$stage/usr/bin/btm-cli"
 install -Dm755 target/release/btm-helper "$stage/usr/libexec/btm/btm-helper"
-install -Dm644 packaging/bowsers_task_manager.desktop "$stage/usr/share/applications/bowsers_task_manager.desktop"
+install -Dm644 packaging/btm.desktop "$stage/usr/share/applications/btm.desktop"
 # Panels, title bars and docks ask the icon theme for small sizes (16-48 px), so ship real
 # per-size PNGs. The 512 px source goes in the 512x512 directory that matches its real size.
 for size in 16 22 24 32 48 64 128 256; do

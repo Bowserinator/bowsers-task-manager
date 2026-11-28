@@ -8,6 +8,7 @@ mod dialogs;
 mod dialogs_ui;
 mod diskview;
 mod containerview;
+mod cronview;
 mod ghost;
 mod graph;
 mod icons;
@@ -60,7 +61,12 @@ fn main() {
         };
         std::process::exit(code);
     }
-    let _ = slint::set_xdg_app_id("btm");
+    // Matches the desktop entry name, which is how shells pick the launcher icon for the window.
+    // The platform has to be selected before an app id can be set.
+    let app_id = slint::BackendSelector::new().select().and_then(|()| slint::set_xdg_app_id("btm"));
+    if let Err(e) = app_id {
+        eprintln!("btm: could not set the window app id: {e}");
+    }
 
     if std::env::var_os("SUDO_UID").is_some() {
         eprintln!("Launching the UI with sudo can disable GPU rendering. Run btm as your desktop user and use the administrator shield instead.");
@@ -112,7 +118,7 @@ fn main() {
     let backend = backend::Backend::from_platform(&*platform);
     let core = CollectorCore::new(&*platform);
     let mut tabs =
-        tabs::TabModel::new(core.has_services(), backend.journal.is_some(), backend.containers.is_some(), settings.default_tab);
+        tabs::TabModel::new(core.has_services(), backend.journal.is_some(), backend.containers.is_some(), backend.cron.is_some(), settings.default_tab);
     tabs.apply_visibility(&settings.hidden_tabs);
     let privilege = backend.privilege.state();
     let handle = CollectorHandle::spawn(core, settings.update_speed);
@@ -128,6 +134,7 @@ fn main() {
     app::set_initial_size(&ui, &placement);
     app::apply_size(&ui, &placement);
     ui.show().expect("show window");
+    platform_window::set_window_icon(&ui);
     app::apply_size(&ui, &placement);
     app::apply_position(&ui, &placement);
     app::begin_settle(&mut state.borrow_mut(), placement);

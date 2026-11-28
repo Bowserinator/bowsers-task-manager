@@ -1,0 +1,112 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { CronRow } from "../structs.slint";
+import { CaptionText } from "../widgets/text.slint";
+import { ScrollbarV, TipBubble } from "../widgets/controls.slint";
+import { SortHeader, TableRow, TextCell } from "../widgets/table.slint";
+
+export component CrontabPage inherits Rectangle {
+    in property <[CronRow]> rows;
+    // Sort state per column: user, schedule, command
+    in property <[int]> sorts: [0, 0, 0];
+    // Pixel width per column, in the same order; the last column also takes any leftover space.
+    in property <[float]> col-widths: [125, 125, 300];
+    in property <string> empty-text: "No crontab entries";
+    callback header-clicked(int);
+    callback column-resized(int, float);
+    in property <int> reveal-row: -1;
+    in property <int> reveal-nonce: 0;
+    callback row-clicked(string, bool, bool);
+    // First visible row index and number of rows that fit.
+    callback viewport-changed(int, int);
+    callback row-context(string, length, length);
+
+    // Row under the pointer, or -1.
+    property <int> hover-index: -1;
+    property <string> hovered-tip: root.hover-index >= 0 && root.hover-index < root.rows.length ? root.rows[root.hover-index].tip : "";
+    property <length> tip-row-y: list.absolute-position.y - root.absolute-position.y + list.content-y + root.hover-index * Theme.row-height;
+
+    background: Theme.window-bg;
+
+    changed rows => { root.hover-index = -1; }
+
+    VerticalLayout {
+        Rectangle {
+            height: 28px;
+            background: Theme.header-bg;
+            HorizontalLayout {
+                width: list.visible-width;
+                SortHeader { title: "User"; sort: root.sorts[0]; col-width: root.col-widths[0]; clicked => { root.header-clicked(0); } resized(w) => { root.column-resized(0, w); } }
+                SortHeader { title: "Schedule"; sort: root.sorts[1]; col-width: root.col-widths[1]; clicked => { root.header-clicked(1); } resized(w) => { root.column-resized(1, w); } }
+                SortHeader { title: "Command"; sort: root.sorts[2]; col-width: root.col-widths[2]; stretch: true; clicked => { root.header-clicked(2); } resized(w) => { root.column-resized(2, w); } }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            list := ListView {
+                width: parent.width - (bar.visible ? bar.width : 0px);
+                height: parent.height;
+                vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+                horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                for row[idx] in root.rows : TableRow {
+                    selected: row.selected;
+                    changed hovered => {
+                        if (self.hovered) {
+                            root.hover-index = idx;
+                        } else if (root.hover-index == idx) {
+                            root.hover-index = -1;
+                        }
+                    }
+                    clicked => { root.row-clicked(row.key, self.ctrl-held, self.shift-held); }
+                    context-requested(x, y) => { root.row-context(row.key, x, y); }
+                    HorizontalLayout {
+                        TextCell { text: row.user; col-width: root.col-widths[0]; }
+                        TextCell { text: row.schedule; col-width: root.col-widths[1]; }
+                        TextCell { text: row.command; text-color: Theme.text-secondary; col-width: root.col-widths[2]; stretch: true; }
+                    }
+                }
+                changed content-y => {
+                    root.viewport-changed(Math.max(0, Math.floor(-self.content-y / Theme.row-height)), Math.ceil(self.visible-height / Theme.row-height));
+                }
+                changed visible-height => {
+                    root.viewport-changed(Math.max(0, Math.floor(-self.content-y / Theme.row-height)), Math.ceil(self.visible-height / Theme.row-height));
+                }
+            }
+            bar := ScrollbarV {
+                x: parent.width - self.width;
+                height: parent.height;
+                viewport-size: list.content-height;
+                visible-size: list.visible-height;
+                offset: -list.content-y;
+                scrolled(o) => { list.content-y = -o; }
+            }
+        }
+        if root.rows.length == 0 : Rectangle {
+            height: 40px;
+            CaptionText {
+                text: root.empty-text;
+                horizontal-alignment: center;
+            }
+        }
+    }
+
+    // Declared last so it paints over the rows and the rest of the page.
+    TipBubble {
+        x: root.col-widths[0] * 1px;
+        y: root.tip-row-y;
+        offset-y: root.tip-row-y + 2 * Theme.row-height > root.height ? -22px : 22px;
+        hovered: root.hover-index >= 0 && root.hover-index < root.rows.length;
+        text: root.hovered-tip;
+        bound-width: root.width;
+    }
+
+    changed reveal-nonce => {
+        if (root.reveal-row >= 0) {
+            if (root.reveal-row * Theme.row-height < -list.content-y) {
+                list.content-y = -root.reveal-row * Theme.row-height;
+            } else if ((root.reveal-row + 1) * Theme.row-height > -list.content-y + list.visible-height) {
+                list.content-y = -((root.reveal-row + 1) * Theme.row-height - list.visible-height);
+            }
+        }
+    }
+}

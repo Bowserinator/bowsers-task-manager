@@ -10,4 +10,4 @@ Terminal=false
 StartupNotify=true
 Categories=System;Monitor;
 Keywords=task;process;monitor;cpu;memory;system;
-StartupWMClass=bowsers_task_manager
+StartupWMClass=btm

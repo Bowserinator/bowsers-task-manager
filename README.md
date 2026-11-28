@@ -25,13 +25,14 @@ A better Task Manager for Linux. Rust + Slint (Skia, winit).
 - View container statuses from podman, docker, etc... and start/stop/delete/view logs
   - Note: podman requires the `podman.socket` service to be running to collect info
 - Disk/folder scanner - shows a sunburst chart for quickly seeing how your disk space is being used
+- View system crontabs
 
 **Appearance:**
 
 - Compact mode just like windows
 - Light and dark modes
 - Customization: Toggle tabs and cols, set default tab, log and linear time scales, adjustable history, update rates, etc...
-- Doesn't look ass
+- Doesn't look ass (*Opinionated)
 
 ## Building
 

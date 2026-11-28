@@ -33,7 +33,7 @@ fn vec_model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
 }
 
 pub fn is_context_action(id: &str) -> bool {
-    ["ctx.", "st.", "svc.", "g.", "col.", "journal.", "container."].iter().any(|p| id.starts_with(p))
+    ["ctx.", "st.", "svc.", "g.", "col.", "journal.", "container.", "cron."].iter().any(|p| id.starts_with(p))
 }
 
 fn label_of(r: &ProcessRow) -> String {

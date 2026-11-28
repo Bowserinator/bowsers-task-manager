@@ -258,6 +258,17 @@ impl HelperClient {
         }
     }
 
+    pub fn crontabs(&self) -> Result<Vec<btm_core::cron::CronFile>, String> {
+        if self.state() != PrivilegeState::Elevated {
+            return Err("The administrator session is not active.".into());
+        }
+        match self.call(&Request::Read(Query::Crontabs)).map_err(|e| e.summary)? {
+            Response::Crontabs(files) => Ok(files),
+            Response::Failed { message, .. } => Err(message),
+            _ => Err("The administrator helper did not return crontabs.".into()),
+        }
+    }
+
     fn read(&self, q: Query) -> Option<Response> {
         if self.state() != PrivilegeState::Elevated {
             return None;

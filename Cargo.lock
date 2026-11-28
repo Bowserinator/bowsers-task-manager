@@ -562,7 +562,7 @@ dependencies = [
 
 [[package]]
 name = "btm-cli"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "btm-core",
  "btm-platform",
@@ -572,7 +572,7 @@ dependencies = [
 
 [[package]]
 name = "btm-containers"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "bollard",
  "btm-core",
@@ -586,15 +586,16 @@ dependencies = [
 
 [[package]]
 name = "btm-core"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
+ "croner",
  "serde",
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "btm-helper"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "btm-ipc",
  "clap",
@@ -604,7 +605,7 @@ dependencies = [
 
 [[package]]
 name = "btm-ipc"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "btm-core",
  "libc",
@@ -616,7 +617,7 @@ dependencies = [
 
 [[package]]
 name = "btm-platform"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "arc-swap",
  "btm-containers",
@@ -630,7 +631,7 @@ dependencies = [
 
 [[package]]
 name = "btm-platform-fake"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "btm-core",
  "serde",
@@ -640,7 +641,7 @@ dependencies = [
 
 [[package]]
 name = "btm-platform-linux"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "btm-core",
  "btm-ipc",
@@ -659,7 +660,7 @@ dependencies = [
 
 [[package]]
 name = "btm-store"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "btm-core",
  "rusqlite",
@@ -669,7 +670,7 @@ dependencies = [
 
 [[package]]
 name = "btm-ui"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "btm-core",
  "btm-platform",
@@ -679,6 +680,7 @@ dependencies = [
  "hyfetch",
  "libc",
  "percent-encoding",
+ "png",
  "slint",
  "slint-build",
 ]
@@ -1076,6 +1078,17 @@ name = "critical-section"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "790eea4361631c5e7d22598ecd5723ff611904e3344ce8720784c93e3d83d40b"
+
+[[package]]
+name = "croner"
+version = "5.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ecc2cf2521b1ad228da5c87b135855eb146b4aed7a2da389afc682c540e5d515"
+dependencies = [
+ "chrono",
+ "jiff",
+ "serde",
+]
 
 [[package]]
 name = "crossbeam-channel"
@@ -2785,6 +2798,41 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "jiff"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "107f2e89536b6818514025f6787b0d94d819e54fe3b40365275fc753de485b3f"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d44c923edf2bf456a982253f1a9ee1f6e89e421dffd0065d9b9a581da0def58f"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4996f71e569e3a3e32b925c28ef8f0027dc30bb1d594b33eeda409eea185f5c8"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
 
 [[package]]
 name = "jni"
@@ -6867,7 +6915,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "btm-core",
  "btm-platform-fake",

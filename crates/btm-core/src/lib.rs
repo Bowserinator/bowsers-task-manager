@@ -2,6 +2,7 @@
 //!
 //! No Slint, no OS crates, no I/O beyond what callers hand in.
 #![allow(clippy::neg_cmp_op_on_partial_ord)]
+pub mod cron;
 pub mod demand;
 pub mod container_tree;
 pub mod diskmap;

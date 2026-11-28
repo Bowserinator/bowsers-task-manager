@@ -6,6 +6,7 @@ use btm_core::traits::Platform;
 pub mod classifier;
 pub mod controller;
 pub mod core_usage;
+mod cron;
 pub mod cpu;
 pub mod delta;
 pub mod desktop;

@@ -16,10 +16,11 @@ pub enum Tab {
     Systemd,
     Containers,
     DiskScanner,
+    Crontab,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 10] = [Tab::Processes, Tab::Performance, Tab::Users, Tab::Startup, Tab::Services, Tab::Ports, Tab::Sysinfo, Tab::Systemd, Tab::Containers, Tab::DiskScanner];
+    pub const ALL: [Tab; 11] = [Tab::Processes, Tab::Performance, Tab::Users, Tab::Startup, Tab::Services, Tab::Ports, Tab::Sysinfo, Tab::Systemd, Tab::Containers, Tab::DiskScanner, Tab::Crontab];
     pub fn can_hide(self) -> bool {
         !matches!(self, Tab::Processes | Tab::Performance)
     }
@@ -35,6 +36,7 @@ impl Tab {
             Tab::DiskScanner => "Disk scanner",
             Tab::Sysinfo => "Sysinfo",
             Tab::Systemd => "Systemd",
+            Tab::Crontab => "Crontab",
         }
     }
     pub fn as_str(self) -> &'static str {
@@ -49,6 +51,7 @@ impl Tab {
             Tab::DiskScanner => "disk_scanner",
             Tab::Sysinfo => "sysinfo",
             Tab::Systemd => "systemd",
+            Tab::Crontab => "crontab",
         }
     }
     /// Position in [`Tab::ALL`], which stays the same whichever tabs are shown.

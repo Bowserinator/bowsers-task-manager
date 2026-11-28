@@ -13,7 +13,7 @@ path = "src/main.rs"
 default = ["winit-hooks", "systemd-journal"]
 systemd-journal = ["btm-platform/systemd-journal"]
 # Window-manager hooks (always on top) that go through the winit window.
-winit-hooks = ["slint/unstable-winit-030"]
+winit-hooks = ["slint/unstable-winit-030", "dep:png"]
 
 [dependencies]
 clap.workspace = true
@@ -23,6 +23,7 @@ btm-store.workspace = true
 hyfetch.workspace = true
 libc.workspace = true
 percent-encoding.workspace = true
+png = { workspace = true, optional = true }
 slint.workspace = true
 
 [build-dependencies]

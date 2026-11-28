@@ -1,6 +1,7 @@
 import { Theme } from "theme.slint";
 import { MenuEntry, ProcRow, ColumnInfo, SidebarItem, PerfGraph, TickMark, TileSection, StatItem, BarSeg, StartupRow, ServiceRow, SysLine, LogoSeg, AffinityCpu, SignalRow, ErrRow, GraphSeries, LegendItem, CoreTile } from "structs.slint";
-import { JournalRow, SunSlice, DiskMountRow } from "structs.slint";
+import { CronRow, JournalRow, SunSlice, DiskMountRow } from "structs.slint";
+import { CrontabPage } from "tabs/crontab.slint";
 import { DiskScannerPage } from "tabs/disk-scanner.slint";
 import { ContainersPage } from "tabs/containers.slint";
 import { ContainerLine } from "structs.slint";
@@ -26,7 +27,7 @@ import { SystemdPage } from "tabs/systemd.slint";
 import { WidgetGallery } from "gallery.slint";
 
 // Rust sets `Theme.mode` through this export.
-export { ContainerLine, SunSlice, DiskMountRow, Theme, PlotMetrics, MenuEntry, WidgetGallery, ProcRow, ColumnInfo, SidebarItem, PerfGraph, TickMark, TileSection, StatItem, BarSeg, StartupRow, ServiceRow, JournalRow, SysLine, LogoSeg, AffinityCpu, SignalRow, ErrRow, GraphSeries, LegendItem, CoreTile }
+export { ContainerLine, CronRow, SunSlice, DiskMountRow, Theme, PlotMetrics, MenuEntry, WidgetGallery, ProcRow, ColumnInfo, SidebarItem, PerfGraph, TickMark, TileSection, StatItem, BarSeg, StartupRow, ServiceRow, JournalRow, SysLine, LogoSeg, AffinityCpu, SignalRow, ErrRow, GraphSeries, LegendItem, CoreTile }
 
 export component MainWindow inherits Window {
     title: "Bowser's Task Manager";
@@ -135,6 +136,19 @@ export component MainWindow inherits Window {
     in-out property <int> services-scope: 0;
     in property <[int]> services-sorts: [0, 0, 0, 0, 0, 0];
     in property <[float]> services-col-widths: [200, 60, 300, 90, 100, 140];
+
+    // ---- Crontab ----
+    in property <[CronRow]> cron-rows;
+    in property <[int]> cron-sorts: [0, 0, 0];
+    in property <[float]> cron-col-widths: [125, 125, 300];
+    in property <string> cron-empty-text: "No crontab entries";
+    in property <int> cron-reveal-row: -1;
+    in property <int> cron-reveal-nonce: 0;
+    callback cron-header(int);
+    callback cron-column-resized(int, float);
+    callback cron-row-clicked(string, bool, bool);
+    callback cron-viewport(int, int);
+    callback cron-row-context(string, length, length);
 
     in property <[JournalRow]> journal-rows;
     in property <int> journal-selected-row: -1;
@@ -570,6 +584,21 @@ export component MainWindow inherits Window {
                     mount-dismiss => { root.disk-mount-dismiss(); } mount-retry => { root.disk-mount-retry(); }
                     path-confirm => { root.disk-path-confirm(); } path-dismiss => { root.disk-path-dismiss(); }
                 }
+                if !root.compact && root.current-page == 10 : CrontabPage {
+                    width: parent.width;
+                    height: parent.height;
+                    rows: root.cron-rows;
+                    sorts: root.cron-sorts;
+                    col-widths: root.cron-col-widths;
+                    empty-text: root.cron-empty-text;
+                    header-clicked(i) => { root.cron-header(i); }
+                    column-resized(i, w) => { root.cron-column-resized(i, w); }
+                    reveal-row: root.cron-reveal-row;
+                    reveal-nonce: root.cron-reveal-nonce;
+                    row-clicked(k, ctrl, shift) => { root.cron-row-clicked(k, ctrl, shift); }
+                    viewport-changed(first, count) => { root.cron-viewport(first, count); }
+                    row-context(k, x, y) => { root.cron-row-context(k, x, y); }
+                }
                 if !root.compact && root.current-page == 7 : SystemdPage {
                     width: parent.width;
                     height: parent.height;
@@ -584,6 +613,7 @@ export component MainWindow inherits Window {
                 placeholder: root.compact ? "Search by name, PID or command"
                     : root.current-page == 3 ? "Search startup entries"
                     : root.current-page == 4 ? "Search services"
+                    : root.current-page == 10 ? "Search crontab entries"
                     : root.current-page == 7 || root.current-page == 8 ? "Search" : "Search by name, PID or command";
                 status: !root.compact && (root.current-page == 7 || root.current-page == 8) ? "" : root.search-status;
                 text <=> root.search-text;

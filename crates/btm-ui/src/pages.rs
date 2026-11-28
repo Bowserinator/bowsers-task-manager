@@ -2,7 +2,7 @@
 use crate::app::{open_context, push_demand, CtxTarget, Shared, State};
 use crate::dialogs::COMMON_SIGNALS;
 use crate::dialogs_ui;
-use crate::listviews::{service_key, startup_key, ServiceLine, StartupLine, SERVICES_VIEW, STARTUP_VIEW};
+use crate::listviews::{service_key, startup_key, ServiceLine, StartupLine, CRON_VIEW, SERVICES_VIEW, STARTUP_VIEW};
 use crate::menus::Item;
 use crate::selection::{Selection, Vis};
 use crate::portsview::{is_port_row, key_pid, PORTS_VIEW};
@@ -91,6 +91,8 @@ fn filter_mut(st: &mut State) -> &mut String {
         &mut st.startup.filter
     } else if is_services_view(st) {
         &mut st.services.filter
+    } else if crate::cronview::is_view(st) {
+        &mut st.cron.filter
     } else if crate::journal::is_view(st) {
         &mut st.journal.search
     } else if crate::containerview::is_view(st) {
@@ -106,6 +108,8 @@ fn search_open_mut(st: &mut State) -> &mut bool {
         &mut st.startup.search_open
     } else if is_services_view(st) {
         &mut st.services.search_open
+    } else if crate::cronview::is_view(st) {
+        &mut st.cron.search_open
     } else if crate::journal::is_view(st) {
         &mut st.journal.search_open
     } else if crate::containerview::is_view(st) {
@@ -116,20 +120,22 @@ fn search_open_mut(st: &mut State) -> &mut bool {
 }
 
 fn is_list_view(st: &State) -> bool {
-    is_startup_view(st) || is_services_view(st)
+    is_startup_view(st) || is_services_view(st) || crate::cronview::is_view(st)
 }
 
-/// Selection of the Startup or Services list being shown.
+/// Selection of the Startup, Services or Crontab list being shown.
 fn list_selection(st: &mut State) -> &mut Selection<String> {
     if is_startup_view(st) {
         &mut st.startup
+    } else if crate::cronview::is_view(st) {
+        &mut st.cron
     } else {
         &mut st.services
     }
 }
 
 /// Tells a list's selection which rows are shown, in order.
-fn set_list_rows<'a>(sel: &mut Selection<String>, keys: impl Iterator<Item = &'a String>) {
+pub(crate) fn set_list_rows<'a>(sel: &mut Selection<String>, keys: impl Iterator<Item = &'a String>) {
     sel.set_rows(keys.map(|k| Vis { key: Some(k.clone()), group: None, hidden: Vec::new(), depth: 0, has_children: false, expanded: false }).collect());
 }
 
@@ -161,6 +167,8 @@ fn refresh_table(ui: &MainWindow, st: &mut State) {
         refresh_startup(ui, st);
     } else if is_services_view(st) {
         refresh_services(ui, st);
+    } else if crate::cronview::is_view(st) {
+        crate::cronview::render(ui, st);
     } else if is_ports_view(st) {
         refresh_ports(ui, st);
     } else if is_users_view(st) {
@@ -187,6 +195,7 @@ pub fn restore_saved(st: &mut State) {
     st.startup.cols.load(&st.store.load_columns(STARTUP_VIEW));
     st.ports.widths.load(&st.store.load_columns(PORTS_VIEW));
     st.services.cols.load(&st.store.load_columns(SERVICES_VIEW));
+    st.cron.cols.load(&st.store.load_columns(CRON_VIEW));
     st.perf.selected = st.settings.last_perf_device.clone().map(btm_core::model::DeviceId::new);
     st.perf.cpu_mode = CpuMode::parse(&st.store.get_raw("perf.cpu_mode").unwrap_or_default());
     st.perf.show_kernel = st.store.get_raw("perf.kernel").as_deref() == Some("1");
@@ -213,6 +222,7 @@ pub fn flush_columns(st: &mut State) {
         st.persist(st.store.save_columns(STARTUP_VIEW, &st.startup.cols.to_prefs()));
         st.persist(st.store.save_columns(PORTS_VIEW, &st.ports.widths.to_prefs()));
         st.persist(st.store.save_columns(SERVICES_VIEW, &st.services.cols.to_prefs()));
+        st.persist(st.store.save_columns(CRON_VIEW, &st.cron.cols.to_prefs()));
     }
 }
 
@@ -236,6 +246,10 @@ pub fn refresh_all(ui: &MainWindow, st: &mut State) {
             Tab::Containers => crate::containerview::refresh(ui, st),
             Tab::Sysinfo => refresh_sysinfo(ui, st),
             Tab::Systemd => crate::journal::refresh(ui, st, false),
+            Tab::Crontab => {
+                crate::cronview::refresh(ui, st, false);
+                crate::cronview::render(ui, st);
+            }
             Tab::Processes => {}
         }
     }
@@ -315,7 +329,7 @@ pub fn refresh_processes(ui: &MainWindow, st: &mut State) {
 }
 
 /// Tells how many processes match the search text; nothing while there is none.
-fn show_match_count(ui: &MainWindow, filter: &str, count: usize) {
+pub(crate) fn show_match_count(ui: &MainWindow, filter: &str, count: usize) {
     let status = match (filter.trim().is_empty(), count) {
         (true, _) => String::new(),
         (false, 0) => "No matches".to_string(),
@@ -381,6 +395,9 @@ pub fn reveal_selection(ui: &MainWindow, st: &mut State) {
         if is_startup_view(st) {
             ui.set_startup_reveal_row(i as i32);
             ui.set_startup_reveal_nonce(st.reveal_nonce);
+        } else if crate::cronview::is_view(st) {
+            ui.set_cron_reveal_row(i as i32);
+            ui.set_cron_reveal_nonce(st.reveal_nonce);
         } else {
             ui.set_services_reveal_row(i as i32);
             ui.set_services_reveal_nonce(st.reveal_nonce);
@@ -942,6 +959,8 @@ fn select_by_initial(ui: &MainWindow, st: &mut State, c: char, backwards: bool) 
     let found = if is_list_view(st) {
         let named: Vec<(String, String)> = if is_startup_view(st) {
             st.startup.lines(&st.snap.startup, &|e| effective_startup_enabled(st, e)).into_iter().map(|l| (l.key, l.name)).collect()
+        } else if crate::cronview::is_view(st) {
+            st.cron.lines().into_iter().map(|l| (l.key, l.user)).collect()
         } else {
             st.services.lines(&effective_services(st)).into_iter().map(|l| (l.key, l.name)).collect()
         };
@@ -1425,6 +1444,35 @@ pub fn wire(ui: &MainWindow, state: &Shared) {
         open_context(&ui, &mut st, items, x, y);
     });
 
+    // ---- Crontab ----
+    on!(ui, state, on_cron_header, |ui, st, i| {
+        st.cron.click_header(i.max(0) as usize);
+        crate::cronview::render(&ui, &mut st);
+    });
+    on!(ui, state, on_cron_column_resized, |ui, st, i, w| {
+        st.cron.cols.resize(i.max(0) as usize, w);
+        st.cols_dirty = true;
+        crate::cronview::render(&ui, &mut st);
+    });
+    on!(ui, state, on_cron_row_clicked, |ui, st, key, ctrl, shift| {
+        st.cron.click(key.to_string(), ctrl, shift);
+        crate::cronview::render(&ui, &mut st);
+    });
+    on!(ui, state, on_cron_viewport, |_ui, st, _first, count| {
+        st.cron.page_rows = count.max(1) as usize;
+    });
+    on!(ui, state, on_cron_row_context, |ui, st, key, x, y| {
+        if st.cron.is_selected(&key.to_string()) {
+            st.cron.focus_selected(&key.to_string());
+        } else {
+            st.cron.select(Some(key.to_string()));
+        }
+        crate::cronview::render(&ui, &mut st);
+        st.ctx_target = CtxTarget::Cron;
+        let items = crate::cronview::menu(&st);
+        open_context(&ui, &mut st, items, x, y);
+    });
+
     // ---- Services ----
     on!(ui, state, on_services_scope_selected, |ui, st, i| {
         st.services.scope = if i == 0 { btm_core::providers::ServiceScope::System } else { btm_core::providers::ServiceScope::User };
@@ -1470,6 +1518,10 @@ pub fn wire(ui: &MainWindow, state: &Shared) {
 
 /// Page menu actions; returns false for ids it does not own.
 pub fn page_context_action(ui: &MainWindow, st: &mut State, id: &str) -> bool {
+    if let Some(what) = id.strip_prefix("cron.") {
+        crate::cronview::context_action(ui, st, what);
+        return true;
+    }
     if let Some(id) = id.strip_prefix("container.") {
         crate::containerview::context_action(ui, st, id);
         return true;
