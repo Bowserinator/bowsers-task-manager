@@ -169,7 +169,7 @@ impl PortsView {
             Some(PortCol::Port) => {}
             None => {
                 let owners: Vec<ProcessRow> = bindings.iter().map(|b| b.owner.clone()).collect();
-                let opts = TreeOptions { group_by_type: false, tree: false, show_kernel_threads: true, sort: self.sort };
+                let opts = TreeOptions { group_by_type: false, tree: false, show_kernel_threads: true, include_children: true, sort: self.sort };
                 return build_visible(&owners, &opts, &ExpandState::default()).iter().filter_map(|v| v.row).map(|i| bindings[i].clone()).collect();
             }
         }

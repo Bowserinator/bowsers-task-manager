@@ -240,6 +240,7 @@ pub struct ViewOpts {
     pub group_by_type: bool,
     pub tree: bool,
     pub show_kernel: bool,
+    pub include_children: bool,
     /// "Fewer details": apps only, flat of headers.
     pub compact: bool,
 }
@@ -594,6 +595,7 @@ impl ProcTable {
             group_by_type: o.group_by_type && !o.compact,
             tree: o.tree || o.compact,
             show_kernel_threads: o.show_kernel,
+            include_children: o.include_children,
             sort: self.sort,
         }
     }
@@ -691,7 +693,7 @@ impl ProcTable {
                         vis.push(Vis { key: None, group: Some(id), hidden: v.hidden.clone(), depth: v.depth, has_children: true, expanded: v.expanded });
                         continue;
                     }
-                    let agg = v.has_children;
+                    let agg = v.aggregated;
                     let mut cells = Vec::with_capacity(cols.len());
                     let mut bands = Vec::with_capacity(cols.len());
                     for c in cols {

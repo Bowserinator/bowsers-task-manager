@@ -32,6 +32,7 @@ A better Task Manager for Linux. Rust + Slint (Skia, winit).
 - Compact mode just like windows
 - Light and dark modes
 - Customization: Toggle tabs and cols, set default tab, log and linear time scales, adjustable history, update rates, etc...
+- **Option to show process stats as per process or (per process + sum of its children)**
 - Doesn't look ass (*Opinionated)
 
 ## Building
@@ -65,7 +66,7 @@ absolute service directory. SysV boot controls are offered when `update-rc.d`
 or `chkconfig` is available.
 - System service actions on other backends require administrator access. In-app elevation requires `pkexec` and a private, user-owned `XDG_RUNTIME_DIR` (or `/run/user/<uid>` when unset).
 - Service logs and systemd user entries in **Startup** are available only with systemd.
-- The **Systemd** journal tab also needs `libsystemd.so.0`. It is loaded when available, so other features do not require it.
+- The **Systemd Logs** tab also needs `libsystemd.so.0`. It is loaded when available, so other features do not require it.
 - XDG autostart works with any backend.
 
 ### Containers

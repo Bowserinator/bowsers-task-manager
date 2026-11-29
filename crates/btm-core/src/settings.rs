@@ -267,6 +267,7 @@ pub struct Settings {
     pub group_by_type: bool,
     pub tree_mode: bool,
     pub single_click_expand: bool,
+    pub include_child_stats: bool,
     pub show_kernel_threads: bool,
     pub compact_mode: bool,
     pub last_perf_device: Option<String>,
@@ -295,6 +296,7 @@ impl Default for Settings {
             group_by_type: true,
             tree_mode: true,
             single_click_expand: false,
+            include_child_stats: true,
             show_kernel_threads: false,
             compact_mode: false,
             last_perf_device: None,
@@ -323,6 +325,7 @@ pub mod keys {
     pub const GROUP_BY_TYPE: &str = "group_by_type";
     pub const TREE_MODE: &str = "tree_mode";
     pub const SINGLE_CLICK_EXPAND: &str = "single_click_expand";
+    pub const INCLUDE_CHILD_STATS: &str = "include_child_stats";
     pub const SHOW_KERNEL_THREADS: &str = "show_kernel_threads";
     pub const COMPACT_MODE: &str = "compact_mode";
     pub const LAST_PERF_DEVICE: &str = "last_perf_device";
@@ -362,6 +365,7 @@ impl Settings {
             (keys::GROUP_BY_TYPE, Some(b(self.group_by_type))),
             (keys::TREE_MODE, Some(b(self.tree_mode))),
             (keys::SINGLE_CLICK_EXPAND, Some(b(self.single_click_expand))),
+            (keys::INCLUDE_CHILD_STATS, Some(b(self.include_child_stats))),
             (keys::SHOW_KERNEL_THREADS, Some(b(self.show_kernel_threads))),
             (keys::COMPACT_MODE, Some(b(self.compact_mode))),
             (keys::LAST_PERF_DEVICE, self.last_perf_device.clone()),
@@ -422,6 +426,7 @@ impl Settings {
             keys::GROUP_BY_TYPE => set_bool(&mut self.group_by_type, value),
             keys::TREE_MODE => set_bool(&mut self.tree_mode, value),
             keys::SINGLE_CLICK_EXPAND => set_bool(&mut self.single_click_expand, value),
+            keys::INCLUDE_CHILD_STATS => set_bool(&mut self.include_child_stats, value),
             keys::SHOW_KERNEL_THREADS => set_bool(&mut self.show_kernel_threads, value),
             keys::COMPACT_MODE => set_bool(&mut self.compact_mode, value),
             keys::LAST_PERF_DEVICE => {

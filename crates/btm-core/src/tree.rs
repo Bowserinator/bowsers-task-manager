@@ -187,12 +187,14 @@ pub struct TreeOptions {
     /// `false` = flat list (every process is a root).
     pub tree: bool,
     pub show_kernel_threads: bool,
+    /// Whether a parent row shows the totals of its whole subtree rather than only its own values.
+    pub include_children: bool,
     pub sort: SortSpec,
 }
 
 impl Default for TreeOptions {
     fn default() -> Self {
-        TreeOptions { group_by_type: true, tree: true, show_kernel_threads: false, sort: SortSpec::default() }
+        TreeOptions { group_by_type: true, tree: true, show_kernel_threads: false, include_children: true, sort: SortSpec::default() }
     }
 }
 
@@ -257,8 +259,10 @@ pub struct VisibleRow {
     pub depth: u16,
     pub has_children: bool,
     pub expanded: bool,
-    /// Values to display: the totals of this process and all its descendants.
+    /// Values to display for this row.
     pub metrics: Metrics,
+    /// Whether `metrics` add up several processes.
+    pub aggregated: bool,
     /// Number of processes in the subtree including this one.
     pub subtree_size: usize,
     /// Set when this row stands for several processes with the same name; holds the name and how
@@ -273,6 +277,8 @@ struct Node {
     parent: Option<usize>,
     children: Vec<usize>,
     agg: Metrics,
+    /// Values shown for the node and used to order it among its siblings.
+    shown: Metrics,
     size: usize,
     /// Name shared by the children of a node that only groups processes.
     group_name: Option<String>,
@@ -299,7 +305,7 @@ pub fn build_visible(rows: &[ProcessRow], opts: &TreeOptions, expand: &ExpandSta
     let mut nodes: Vec<Node> = Vec::with_capacity(kept.len());
     for (n, &i) in kept.iter().enumerate() {
         by_pid.entry(rows[i].key.pid).or_insert(n);
-        nodes.push(Node { idx: i, parent: None, children: vec![], agg: Metrics::of(&rows[i]), size: 1, group_name: None });
+        nodes.push(Node { idx: i, parent: None, children: vec![], agg: Metrics::of(&rows[i]), shown: Metrics::of(&rows[i]), size: 1, group_name: None });
     }
     // 2. parents (tree mode only)
     if opts.tree {
@@ -379,6 +385,7 @@ pub fn build_visible(rows: &[ProcessRow], opts: &TreeOptions, expand: &ExpandSta
                     parent: None,
                     children: members,
                     agg: Metrics::default(),
+                    shown: Metrics::default(),
                     size: 0,
                     group_name: Some(rows[first].name.clone()),
                 });
@@ -398,6 +405,20 @@ pub fn build_visible(rows: &[ProcessRow], opts: &TreeOptions, expand: &ExpandSta
             let (agg, size) = (nodes[n].agg, nodes[n].size);
             nodes[p].agg.add(&agg);
             nodes[p].size += size;
+        }
+    }
+    if opts.include_children {
+        for node in &mut nodes {
+            node.shown = node.agg;
+        }
+    } else {
+        for n in 0..nodes.len() {
+            if nodes[n].group_name.is_some() {
+                nodes[n].shown = nodes[n].children.iter().fold(Metrics::default(), |mut total, &c| {
+                    total.add(&nodes[c].shown);
+                    total
+                });
+            }
         }
     }
     // 4. sort children and roots
@@ -452,6 +473,7 @@ pub fn build_visible(rows: &[ProcessRow], opts: &TreeOptions, expand: &ExpandSta
                 has_children: count > 0,
                 expanded: !collapsed,
                 metrics: total,
+                aggregated: true,
                 subtree_size: count,
                 name_group: None,
                 hidden,
@@ -477,7 +499,8 @@ pub fn build_visible(rows: &[ProcessRow], opts: &TreeOptions, expand: &ExpandSta
                 depth,
                 has_children,
                 expanded,
-                metrics: node.agg,
+                metrics: node.shown,
+                aggregated: has_children && (opts.include_children || node.group_name.is_some()),
                 subtree_size: node.size,
                 name_group: node.group_name.clone().map(|n| (n, node.children.len())),
                 hidden: if has_children && !expanded { subtree_keys(rows, &nodes, &sorted_children, n, false) } else { Vec::new() },
@@ -534,7 +557,7 @@ fn compare_nodes(
     if col.is_text() {
         text_key(ra, col).cmp(&text_key(rb, col))
     } else {
-        numeric(ra, &nodes[a].agg, col).total_cmp(&numeric(rb, &nodes[b].agg, col))
+        numeric(ra, &nodes[a].shown, col).total_cmp(&numeric(rb, &nodes[b].shown, col))
     }
 }
 

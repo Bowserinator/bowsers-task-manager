@@ -72,6 +72,13 @@ export component CrontabPage inherits Rectangle {
                     root.viewport-changed(Math.max(0, Math.floor(-self.content-y / Theme.row-height)), Math.ceil(self.visible-height / Theme.row-height));
                 }
             }
+            if root.rows.length == 0 : CaptionText {
+                width: parent.width;
+                height: parent.height;
+                text: root.empty-text;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
             bar := ScrollbarV {
                 x: parent.width - self.width;
                 height: parent.height;
@@ -79,13 +86,6 @@ export component CrontabPage inherits Rectangle {
                 visible-size: list.visible-height;
                 offset: -list.content-y;
                 scrolled(o) => { list.content-y = -o; }
-            }
-        }
-        if root.rows.length == 0 : Rectangle {
-            height: 40px;
-            CaptionText {
-                text: root.empty-text;
-                horizontal-alignment: center;
             }
         }
     }

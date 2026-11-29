@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { ContainerLine } from "../structs.slint";
-import { BodyText } from "../widgets/text.slint";
+import { BodyText, CaptionText } from "../widgets/text.slint";
 import { Icon } from "../widgets/icon.slint";
 import { NoticePanel } from "../widgets/notice.slint";
 import { ScrollbarH, ScrollbarV, TipBubble } from "../widgets/controls.slint";
@@ -16,6 +16,7 @@ export component ContainersPage inherits Rectangle {
     in property <int> reveal-nonce: 0;
     in property <string> message;
     in property <bool> message-error;
+    in property <string> empty-text;
     callback row-selected(int, bool, bool);
     callback row-double-clicked(int);
     callback row-toggled(int);
@@ -143,6 +144,14 @@ export component ContainersPage inherits Rectangle {
                 height: parent.height - root.header-height;
                 text: root.message;
                 error: root.message-error;
+            }
+            if root.empty-text != "" && root.message == "" : CaptionText {
+                y: root.header-height;
+                width: parent.width;
+                height: parent.height - root.header-height;
+                text: root.empty-text;
+                horizontal-alignment: center;
+                vertical-alignment: center;
             }
             bar := ScrollbarV {
                 x: parent.width - self.width;

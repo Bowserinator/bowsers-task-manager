@@ -299,9 +299,11 @@ pub fn refresh(ui: &MainWindow, st: &mut State) {
             }
         }
     }
+    let lines_empty = lines.is_empty();
     sync_model(&v.model, lines);
     ui.set_container_message(v.listing.message.as_str().into());
     ui.set_container_message_error(v.listing.failed);
+    ui.set_container_empty_text(if lines_empty && !v.search.trim().is_empty() { "No matches" } else { "" }.into());
     publish_viewport(st);
 }
 

@@ -281,6 +281,8 @@ export component TextField inherits Rectangle {
                 font-size: Theme.text-size;
                 vertical-alignment: center;
                 single-line: true;
+                selection-background-color: Theme.selection;
+                selection-foreground-color: Theme.text;
                 edited => { root.edited(self.text); }
                 accepted => { root.accepted(self.text); }
             }
@@ -484,7 +486,7 @@ export component Segmented inherits Rectangle {
     HorizontalLayout {
         for item[i] in root.items : Rectangle {
             min-width: 70px;
-            background: i == root.current ? Theme.accent : (t.has-hover ? Theme.hover : transparent);
+            background: i == root.current ? Theme.selection : (t.has-hover ? Theme.hover : transparent);
             BodyText {
                 text: item;
                 color: Theme.text;

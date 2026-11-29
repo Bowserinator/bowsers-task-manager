@@ -58,6 +58,7 @@ pub(crate) fn apply_search(ui: &MainWindow, st: &State) {
     let rows: Vec<_> = st.journal.rows.iter().filter(|row| matches_search(row, &query)).cloned().collect();
     let index = selected.and_then(|row| rows.iter().position(|entry| *entry == row));
     ui.set_journal_selected_row(index.map_or(-1, |i| i as i32));
+    ui.set_journal_empty_text(if rows.is_empty() && !query.is_empty() { "No matches" } else { "" }.into());
     sync_model(&st.models.journal, rows);
 }
 

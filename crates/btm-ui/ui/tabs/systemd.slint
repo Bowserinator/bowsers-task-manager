@@ -1,12 +1,14 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { JournalRow } from "../structs.slint";
+import { CaptionText } from "../widgets/text.slint";
 import { ScrollbarV } from "../widgets/controls.slint";
 import { CellBorders, TableRow, TextCell, TitleCell, WrapCell } from "../widgets/table.slint";
 
 export component SystemdPage inherits Rectangle {
     in property <[JournalRow]> rows;
     in property <int> selected-row;
+    in property <string> empty-text;
     callback row-selected(int);
     callback row-context(int, length, length);
     property <float> timestamp-width: 166;
@@ -64,6 +66,13 @@ export component SystemdPage inherits Rectangle {
                     }
                     CellBorders { bottom: true; right: false; }
                 }
+            }
+            if root.empty-text != "" : CaptionText {
+                width: parent.width;
+                height: parent.height;
+                text: root.empty-text;
+                horizontal-alignment: center;
+                vertical-alignment: center;
             }
             bar := ScrollbarV {
                 x: parent.width - self.width;

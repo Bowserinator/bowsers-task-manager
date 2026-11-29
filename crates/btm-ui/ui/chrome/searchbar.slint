@@ -77,6 +77,8 @@ export component SearchBar inherits Rectangle {
                     font-size: Theme.text-size;
                     vertical-alignment: center;
                     single-line: true;
+                    selection-background-color: Theme.selection;
+                    selection-foreground-color: Theme.text;
                     edited => { root.edited(self.text); }
                     accepted => { root.accepted(); }
                 }

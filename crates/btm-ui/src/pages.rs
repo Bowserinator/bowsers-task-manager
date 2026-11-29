@@ -145,6 +145,9 @@ pub fn sync_search(ui: &MainWindow, st: &mut State) {
     let text = if open { filter_mut(st).clone() } else { String::new() };
     ui.set_search_open(open);
     ui.set_search_text(ss(&text));
+    if !open {
+        ui.invoke_refocus();
+    }
 }
 
 /// Processes holding the selected rows of the Ports table, each once.
@@ -262,6 +265,7 @@ fn view_opts(st: &State) -> ViewOpts {
         group_by_type: st.settings.group_by_type,
         tree: st.settings.tree_mode,
         show_kernel: st.settings.show_kernel_threads,
+        include_children: st.settings.include_child_stats,
         compact: st.mode == WindowMode::Compact,
     }
 }
@@ -351,7 +355,7 @@ pub fn refresh_ports(ui: &MainWindow, st: &mut State) {
 
 pub fn refresh_users(ui: &MainWindow, st: &mut State) {
     let snap = st.snap.clone();
-    let o = UserOpts { tree: st.settings.tree_mode, show_kernel: st.settings.show_kernel_threads };
+    let o = UserOpts { tree: st.settings.tree_mode, show_kernel: st.settings.show_kernel_threads, include_children: st.settings.include_child_stats };
     st.users.prune_selection(&snap.processes.rows);
     ui.set_users_columns_width(sync_heads(&st.models.user_cols, st.users.headers(&st.proc, &snap.processes)));
     let rows = st.users.rows(&st.proc, &snap.processes, &o);
@@ -596,6 +600,7 @@ pub fn refresh_services(ui: &MainWindow, st: &mut State) {
         .collect();
     sync_model(&st.models.services, rows);
     set_list_rows(&mut st.services, lines.iter().map(|l| &l.key));
+    ui.set_services_empty_text(if lines.is_empty() && !st.services.filter.trim().is_empty() { "No matches" } else { "" }.into());
     ui.set_services_sorts(vec_model(st.services.sort_marks()));
     ui.set_services_col_widths(vec_model(st.services.cols.widths().to_vec()));
     ui.set_services_scope(if st.services.scope == btm_core::providers::ServiceScope::System { 0 } else { 1 });

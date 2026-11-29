@@ -35,7 +35,7 @@ impl Tab {
             Tab::Containers => "Containers",
             Tab::DiskScanner => "Disk scanner",
             Tab::Sysinfo => "Sysinfo",
-            Tab::Systemd => "Systemd",
+            Tab::Systemd => "Systemd Logs",
             Tab::Crontab => "Crontab",
         }
     }

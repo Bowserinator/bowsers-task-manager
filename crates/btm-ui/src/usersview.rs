@@ -14,6 +14,7 @@ const GROUP_PREFIX: &str = "user:";
 pub struct UserOpts {
     pub tree: bool,
     pub show_kernel: bool,
+    pub include_children: bool,
 }
 
 /// Processes of one user.
@@ -136,7 +137,7 @@ impl UsersView {
     /// While searching, only the processes matching the search text are listed and everything is unfolded.
     pub fn rows(&mut self, procs: &ProcTable, snap: &ProcessSnapshot, o: &UserOpts) -> Vec<DispRow> {
         let cols = procs.visible_columns();
-        let opts = TreeOptions { group_by_type: false, tree: o.tree, show_kernel_threads: o.show_kernel, sort: self.table.sort };
+        let opts = TreeOptions { group_by_type: false, tree: o.tree, show_kernel_threads: o.show_kernel, include_children: o.include_children, sort: self.table.sort };
         let searching = procs.query().is_some();
         let mut expand = self.table.expand.clone();
         if searching {

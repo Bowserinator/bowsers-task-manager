@@ -130,6 +130,7 @@ export component MainWindow inherits Window {
     in property <[ServiceRow]> services-rows;
     in property <bool> services-multiple-scopes;
     in property <string> services-group-title: "Group";
+    in property <string> services-empty-text;
     in property <string> services-backend-label;
     in property <int> services-reveal-row: -1;
     in property <int> services-reveal-nonce: 0;
@@ -154,6 +155,7 @@ export component MainWindow inherits Window {
     in property <int> journal-selected-row: -1;
     callback journal-row-selected(int);
     in property <string> journal-status;
+    in property <string> journal-empty-text;
     in property <[string]> journal-levels;
     in property <[string]> journal-ranges;
     callback journal-filter-selected(int, int);
@@ -355,6 +357,7 @@ export component MainWindow inherits Window {
     in property <[float]> container-widths;
     in property <string> container-message;
     in property <bool> container-message-error;
+    in property <string> container-empty-text;
     in property <int> container-reveal-row: -1;
     in property <int> container-reveal-nonce: 0;
     in property <int> container-sort-column: -1;
@@ -515,6 +518,7 @@ export component MainWindow inherits Window {
                     visible: root.current-page == 4;
                     rows: root.services-rows;
                     group-title: root.services-group-title;
+                    empty-text: root.services-empty-text;
                     sorts: root.services-sorts;
                     col-widths: root.services-col-widths;
                     header-clicked(i) => { root.services-header(i); }
@@ -554,7 +558,7 @@ export component MainWindow inherits Window {
                 }
                 if !root.compact && root.current-page == 8 : ContainersPage {
                     width: parent.width; height: parent.height;
-                    rows: root.container-rows; widths: root.container-widths; message: root.container-message; message-error: root.container-message-error;
+                    rows: root.container-rows; widths: root.container-widths; message: root.container-message; message-error: root.container-message-error; empty-text: root.container-empty-text;
                     reveal-row: root.container-reveal-row; reveal-nonce: root.container-reveal-nonce; sort-column: root.container-sort-column; sort-direction: root.container-sort-direction;
                     row-selected(i, ctrl, shift) => { root.container-select(i, ctrl, shift); }
                     row-double-clicked(i) => { root.container-double-click(i); }
@@ -604,6 +608,7 @@ export component MainWindow inherits Window {
                     height: parent.height;
                     rows: root.journal-rows;
                     selected-row: root.journal-selected-row;
+                    empty-text: root.journal-empty-text;
                     row-selected(i) => { root.journal-row-selected(i); }
                     row-context(i, x, y) => { root.journal-row-context(i, x, y); }
                 }

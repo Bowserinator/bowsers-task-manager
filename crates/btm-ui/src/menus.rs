@@ -206,6 +206,7 @@ fn options(s: &Settings, ctx: &MenuCtx) -> Vec<Item> {
         window,
         Item::check("opt.confirm", "Confirm destructive signals", s.confirm_destructive),
         Item::check("opt.single_click_expand", "Single click to expand tree", s.single_click_expand),
+        Item::check("opt.include_child_stats", "Include child stats with parent", s.include_child_stats),
         mem,
         search,
     ]
@@ -279,6 +280,7 @@ pub fn apply(id: &str, s: &mut Settings) -> Vec<Effect> {
         "opt.always_on_top" => Some((&mut s.always_on_top, None)),
         "opt.confirm" => Some((&mut s.confirm_destructive, None)),
         "opt.single_click_expand" => Some((&mut s.single_click_expand, None)),
+        "opt.include_child_stats" => Some((&mut s.include_child_stats, Some(Effect::ProcessViewChanged))),
         "view.full_name" => Some((&mut s.show_full_account_name, Some(Effect::ProcessViewChanged))),
         "view.overlay_spikes" => Some((&mut s.overlay_max_spikes, None)),
         "view.icon_theme_dirs" => Some((&mut s.prioritize_icon_theme_dirs, Some(Effect::IconPriorityChanged))),

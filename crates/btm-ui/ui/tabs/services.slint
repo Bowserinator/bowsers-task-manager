@@ -2,12 +2,14 @@ import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { ServiceRow } from "../structs.slint";
 import { Icon } from "../widgets/icon.slint";
+import { CaptionText } from "../widgets/text.slint";
 import { ScrollbarV } from "../widgets/controls.slint";
 import { IconTextCell, SortHeader, TableMetrics, TableRow, TextCell } from "../widgets/table.slint";
 
 export component ServicesPage inherits Rectangle {
     in property <[ServiceRow]> rows;
     in property <string> group-title: "Group";
+    in property <string> empty-text;
     // Sort state per column: name, pid, description, status, startup, group
     in property <[int]> sorts: [0, 0, 0, 0, 0, 0];
     // Pixel width per column, in the same order; the last column also takes any leftover space.
@@ -80,6 +82,13 @@ export component ServicesPage inherits Rectangle {
                 changed visible-height => {
                     root.viewport-changed(Math.max(0, Math.floor(-self.content-y / Theme.row-height)), Math.ceil(self.visible-height / Theme.row-height));
                 }
+            }
+            if root.empty-text != "" : CaptionText {
+                width: parent.width;
+                height: parent.height;
+                text: root.empty-text;
+                horizontal-alignment: center;
+                vertical-alignment: center;
             }
             bar := ScrollbarV {
                 x: parent.width - self.width;
